@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Drop an audio file, check and fix the transcript line by line, export it as text or SRT subtitles.
+/// Drop an audio or video file, check and fix the transcript line by line, export it as text or SRT subtitles.
 ///
 /// Layout follows the HIG for macOS 26: actions live in the window toolbar (drawn as Liquid Glass by the
 /// system), the transcript is plain content, and glass is used only for controls floating above it.
@@ -47,13 +47,13 @@ struct FileTranscriptionView: View {
             }
             .overlay { if isTargeted { dropOverlay } }
             .dropDestination(for: URL.self) { urls, _ in
-                guard let url = urls.first(where: Self.isAudio) else { return false }
+                guard let url = urls.first(where: Self.isMedia) else { return false }
                 open(url)
                 return true
             } isTargeted: { targeted in
                 withAnimation(.snappy(duration: 0.2)) { isTargeted = targeted }
             }
-            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio]) { result in
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio, .movie]) { result in
                 if case .success(let url) = result { open(url) }
             }
             .onDisappear { player.stop() }
@@ -108,9 +108,9 @@ struct FileTranscriptionView: View {
                 .foregroundStyle(.tint)
                 .symbolEffect(.bounce, value: isTargeted)
             VStack(spacing: 6) {
-                Text("Drop an Audio File")
+                Text("Drop an Audio or Video File")
                     .font(.title2.weight(.semibold))
-                Text("Transcribe MP3, M4A, WAV or AIFF into text or SRT subtitles.")
+                Text("Transcribe MP3, M4A, WAV, MP4, MOV or M4V into text or SRT subtitles.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -363,7 +363,7 @@ struct FileTranscriptionView: View {
         }
     }
 
-    private static func isAudio(_ url: URL) -> Bool {
+    private static func isMedia(_ url: URL) -> Bool {
         guard url.isFileURL, let type = UTType(filenameExtension: url.pathExtension) else { return false }
         return type.conforms(to: .audio) || type.conforms(to: .audiovisualContent)
     }

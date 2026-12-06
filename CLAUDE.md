@@ -29,7 +29,7 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
 - `SagarTan/Overlay/` — non-activating bottom panel.
 - `SagarTan/Settings/` — `MainWindowView`, the app's single window: a sidebar with Transcribe File plus the
   General / Models / Permissions settings panes (`AppPane`; `controller.pane` picks it from the menu).
-- `SagarTan/FileTranscription/` — audio file → 16 kHz (`AudioFileLoader`), pause-based `SpeechSegmenter`
+- `SagarTan/FileTranscription/` — audio or video file (MP4/MOV/M4V) → 16 kHz via AVAssetReader (`AudioFileLoader`), pause-based `SpeechSegmenter`
   (≤15 s), `FileTranscription` job, Text/SRT export. Files have their own model (`fileModelID`), loaded in a
   second `Transcriber` only when it differs from the dictation model.
 - `Packages/LlamaCpp/` — local SwiftPM package with the official ggml-org llama.cpp xcframework as a

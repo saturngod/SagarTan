@@ -1,63 +1,72 @@
+import Accelerate
 import AVFoundation
 
-/// Decodes an audio file (MP3, M4A, WAV, AIFF, CAF…) to 16 kHz mono Float32, which the models expect.
+/// Decodes the sound of an audio or video file (MP3, M4A, WAV, AIFF, CAF, MP4, MOV, M4V…) to 16 kHz mono
+/// Float32, which the models expect. Video frames are never decoded: only the audio track is read.
 nonisolated enum AudioFileLoader {
     enum LoadError: LocalizedError {
         case unsupported
+        case noAudio
 
-        var errorDescription: String? { "This file's audio format isn't supported." }
+        var errorDescription: String? {
+            switch self {
+            case .unsupported: "This file's format isn't supported."
+            case .noAudio: "This file has no sound to transcribe."
+            }
+        }
     }
 
-    static func load(_ url: URL) throws -> [Float] {
-        let file = try AVAudioFile(forReading: url)
-        let source = file.processingFormat
-        let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: AudioRecorder.sampleRate,
-                                   channels: 1, interleaved: false)!
-        guard let converter = AVAudioConverter(from: source, to: target) else { throw LoadError.unsupported }
-        converter.downmix = true // mix stereo to mono instead of keeping only the left channel
+    static func load(_ url: URL) async throws -> [Float] {
+        let asset = AVURLAsset(url: url)
+        guard try await asset.load(.isReadable) else { throw LoadError.unsupported }
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        guard !tracks.isEmpty else { throw LoadError.noAudio }
 
-        let inCapacity: AVAudioFrameCount = 1 << 16
-        guard let input = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: inCapacity) else {
-            throw LoadError.unsupported
-        }
-        let ratio = target.sampleRate / source.sampleRate
-        let outCapacity = AVAudioFrameCount(Double(inCapacity) * ratio) + 1024
+        let reader = try AVAssetReader(asset: asset)
+        // The mix output resamples, converts and downmixes (all audio tracks, all channels) to one mono stream.
+        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: AudioRecorder.sampleRate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+        ])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { throw LoadError.unsupported }
+        reader.add(output)
+        try reader.start()
 
         var samples: [Float] = []
-        samples.reserveCapacity(Int(Double(file.length) * ratio) + 1024)
-        var finished = false
-        var readError: Error?
-
-        while true {
-            guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: outCapacity) else {
-                throw LoadError.unsupported
-            }
-            var error: NSError?
-            let status = converter.convert(to: output, error: &error) { _, status in
-                if !finished && file.framePosition >= file.length { finished = true } // read() throws at EOF
-                if !finished {
-                    do {
-                        try file.read(into: input, frameCount: inCapacity)
-                    } catch {
-                        readError = error
-                        finished = true
-                    }
-                    if input.frameLength == 0 { finished = true }
-                }
-                if finished {
-                    status.pointee = .endOfStream
-                    return nil
-                }
-                status.pointee = .haveData
-                return input
-            }
-            if let error { throw error }
-            if let readError { throw readError }
-            if let data = output.floatChannelData, output.frameLength > 0 {
-                samples.append(contentsOf: UnsafeBufferPointer(start: data[0], count: Int(output.frameLength)))
-            }
-            if status == .endOfStream || status == .error { break }
+        if let duration = try? await asset.load(.duration), duration.isNumeric {
+            samples.reserveCapacity(Int(duration.seconds * AudioRecorder.sampleRate) + 1024)
         }
+        while let buffer = output.copyNextSampleBuffer() {
+            try Task.checkCancellation()
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            var length = 0
+            var pointer: UnsafeMutablePointer<CChar>?
+            guard CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil,
+                                              totalLengthOut: &length, dataPointerOut: &pointer) == noErr,
+                  let pointer else { continue }
+            if CMBlockBufferIsRangeContiguous(block, atOffset: 0, length: length) {
+                pointer.withMemoryRebound(to: Float.self, capacity: length / 4) {
+                    samples.append(contentsOf: UnsafeBufferPointer(start: $0, count: length / 4))
+                }
+            } else {
+                var chunk = [Float](repeating: 0, count: length / 4)
+                chunk.withUnsafeMutableBytes {
+                    _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: $0.baseAddress!)
+                }
+                samples.append(contentsOf: chunk)
+            }
+        }
+        if reader.status == .failed { throw reader.error ?? LoadError.unsupported }
+        // The downmix adds channels at -3 dB, so loud stereo can pass full scale: bring it back to ±1.
+        var peak: Float = 0
+        vDSP_maxmgv(samples, 1, &peak, vDSP_Length(samples.count))
+        if peak > 1 { vDSP.multiply(1 / peak, samples, result: &samples) }
         return samples
     }
 }

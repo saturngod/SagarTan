@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class SegmentPlayer {
     private(set) var playingID: Int?
-    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var player: AVPlayer?
     @ObservationIgnored private var playerURL: URL?
     @ObservationIgnored private var stopTask: Task<Void, Never>?
 
@@ -13,11 +13,12 @@ final class SegmentPlayer {
         if playingID == segment.id { return stop() }
         stop()
         if playerURL != url {
-            player = try? AVAudioPlayer(contentsOf: url)
+            player = AVPlayer(url: url) // AVPlayer also opens video files (MP4, MOV); only their sound plays
             playerURL = url
         }
         guard let player else { return }
-        player.currentTime = segment.start
+        player.seek(to: CMTime(seconds: segment.start, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero)
         player.play()
         playingID = segment.id
         stopTask = Task { [weak self] in

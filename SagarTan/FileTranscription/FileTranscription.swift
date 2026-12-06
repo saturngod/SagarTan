@@ -43,7 +43,7 @@ final class FileTranscription {
             guard let self else { return }
             do {
                 async let loading = Task.detached(priority: .userInitiated) {
-                    let samples = try AudioFileLoader.load(url)
+                    let samples = try await AudioFileLoader.load(url)
                     return (samples, SpeechSegmenter.segments(samples))
                 }.value
                 try await transcriber.prepare(model)

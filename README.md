@@ -23,7 +23,7 @@ install besides the app — no Python, no Homebrew.
 - **Live text** in a bar at the bottom of the screen while you speak.
 - **Your own shortcut**: modifier keys alone (default ⌥⌘, fires on release) or modifiers plus a key.
 - **Microphone picker** that follows devices as they are plugged in or removed.
-- **Transcribe File**: drop in MP3, M4A, WAV or AIFF, fix any line, and export plain text or SRT subtitles.
+- **Transcribe File**: drop in MP3, M4A, WAV, AIFF or a video (MP4, MOV, M4V), fix any line, and export plain text or SRT subtitles.
 - **Three on-device models**, downloaded from Hugging Face inside the app.
 
 ## Install
@@ -93,7 +93,7 @@ Notes:
 | `SagarTan/Dictation/` | Dictation state machine, audio recording, microphone list, global shortcut, text insertion |
 | `SagarTan/Overlay/` | The non-activating bar at the bottom of the screen |
 | `SagarTan/Settings/` | The main window: Transcribe File plus General, Models and Permissions |
-| `SagarTan/FileTranscription/` | Audio file loading, pause-based segmenting, Text/SRT export |
+| `SagarTan/FileTranscription/` | Audio and video file loading, pause-based segmenting, Text/SRT export |
 | `Packages/LlamaCpp/` | Local Swift package wrapping the official llama.cpp xcframework |
 
 See [CLAUDE.md](CLAUDE.md) for how to add a model and how engines are tested.
