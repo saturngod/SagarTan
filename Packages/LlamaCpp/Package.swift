@@ -1,5 +1,5 @@
 // swift-tools-version: 5.9
-// llama.cpp (official ggml-org release build) with libmtmd, used to run Raj 1.7B.
+// llama.cpp (official ggml-org release build) with libmtmd, used to run Raj 0.6B and 1.7B.
 // To update: change the tag in the URL and run `swift package compute-checksum` on the new zip.
 import PackageDescription
 

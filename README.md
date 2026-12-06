@@ -41,23 +41,25 @@ you press ⌘V.
 
 ## Models
 
-| | Myanmar ASR | Raj 1.7B | Nara SAR |
-|---|---|---|---|
-| Load | 0.14 s | 0.73 s | 0.09 s\* |
-| Transcribe 3 s clip | 0.02 s | 1.25 s | 0.35 s |
-| Transcribe 25 s | 0.10 s | 7.4–9.5 s | 2.9 s |
-| Download | 95 MB | 2.2 GB | 1.4 GB |
-| Runs on | CPU (Accelerate) | GPU (llama.cpp, Metal) | CPU (Accelerate) |
-| Languages | Burmese | Burmese + English | Burmese + English |
-| Word spacing | No | Yes | Yes |
+| | Myanmar ASR | Raj 0.6B | Raj 1.7B | Nara SAR |
+|---|---|---|---|---|
+| Load | 0.14 s | — | 0.73 s | 0.09 s\* |
+| Transcribe 3 s clip | 0.02 s | — | 1.25 s | 0.35 s |
+| Transcribe 25 s | 0.10 s | — | 7.4–9.5 s | 2.9 s |
+| Download | 95 MB | 850 MB | 2.2 GB | 1.4 GB |
+| Runs on | CPU (Accelerate) | GPU (llama.cpp, Metal) | GPU (llama.cpp, Metal) | CPU (Accelerate) |
+| Languages | Burmese | Burmese + English | Burmese + English | Burmese + English |
+| Word spacing | No | Yes | Yes | Yes |
 
-Measured on an M1 Pro MacBook Pro with the model already loaded, best of three runs.
+Measured on an M1 Pro MacBook Pro with the model already loaded, best of three runs. Raj 0.6B hasn't
+been measured on that machine yet.
 
 \* Nara SAR's weights are memory-mapped, so the first transcription after launch takes a few extra seconds.
 Raj generates text token by token, so its time grows with how long you speak. Nara SAR works in
 10-second pieces and reuses finished ones while you dictate.
 
 - **Myanmar ASR** — fastest; the live text keeps up as you speak.
+- **Raj 0.6B** — the compact Raj: a smaller download and quicker replies, for everyday dictation.
 - **Raj 1.7B** — best for Burmese mixed with English words and names; works best on Apple Silicon.
 - **Nara SAR** — a middle ground, with a beam-search decoder, a character language model and Burmese syllable rules.
 
@@ -105,8 +107,9 @@ keeps its own license.
 
 - **[Myanmar ASR](https://huggingface.co/freococo/myanmar_asr)** by freococo — Apache-2.0.
   SagarTan's Conformer engine is a Swift port of its model and transcription code.
-- **[Raj 1.7B](https://huggingface.co/aungzaythant/Raj-1.7B)** by Aung Zay Thant — Apache-2.0.
-  A fine-tune of Qwen3-ASR-1.7B by Qwen.
+- **[Raj 0.6B](https://huggingface.co/aungzaythant/Raj-0.6B)** and
+  **[Raj 1.7B](https://huggingface.co/aungzaythant/Raj-1.7B)** by Aung Zay Thant — Apache-2.0.
+  Fine-tunes of Qwen3-ASR-0.6B and Qwen3-ASR-1.7B by Qwen.
 - **[Nara SAR](https://huggingface.co/YeeNyunn/nara-sar)** by the Nara contributors
   ([naraaudio.app](https://naraaudio.app)) — Apache-2.0. A fine-tune of Meta omniASR-CTC-300M.
   SagarTan's Nara engine is a Swift port of its inference code. **Powered by Nara SAR.**

@@ -19,7 +19,8 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
 - `SagarTan/ASR/` — speech engines, all conforming to `SpeechEngine` (`transcribe([Float]) throws -> String`,
   16 kHz mono, blocking; call off the main thread).
   - `ConformerCTC` + `MelSpectrogram` + `SafeTensors`: freococo/myanmar_asr (24M Conformer, greedy CTC).
-  - `RajEngine`: aungzaythant/Raj-1.7B GGUF + mmproj via llama.cpp/libmtmd. Prompt is
+  - `RajEngine`: aungzaythant/Raj-0.6B or Raj-1.7B GGUF + mmproj (`RajEngine.Variant` `.small`/`.large`,
+    `Kind.raj(variant)`) via llama.cpp/libmtmd. Prompt is
     `<|im_start|>user\n<__media__><|im_end|>\n<|im_start|>assistant\n`; output is `language …<asr_text>TEXT`.
   - `NaraAcoustic` + `NaraDecoder` + `NaraEngine` + `MappedFile`: YeeNyunn/nara-sar (wav2vec2-large,
     325M) with its CTC prefix beam search, `language.lm` char 6-gram LM and Burmese syllable gate.

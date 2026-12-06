@@ -1,12 +1,29 @@
 import Foundation
 import llama
 
-/// Raj 1.7B (a Qwen3-ASR fine-tune) running on llama.cpp + libmtmd with Metal.
+/// Raj 0.6B or 1.7B (Qwen3-ASR fine-tunes) running on llama.cpp + libmtmd with Metal.
 /// Uses the repo's GGUF files: the language model and the audio-encoder projector.
 nonisolated final class RajEngine: SpeechEngine, @unchecked Sendable {
-    static let modelFile = "Raj-1.7B-Q8_0.gguf"
-    static let projectorFile = "mmproj-Raj-1.7B-Q8_0.gguf"
-    static let files = [modelFile, projectorFile]
+    enum Variant: Hashable, Sendable {
+        case small // Raj 0.6B
+        case large // Raj 1.7B
+
+        var modelFile: String {
+            switch self {
+            case .small: "Raj-0.6B-Q8_0.gguf"
+            case .large: "Raj-1.7B-Q8_0.gguf"
+            }
+        }
+
+        var projectorFile: String {
+            switch self {
+            case .small: "mmproj-Raj-0.6B-Q8_0.gguf"
+            case .large: "mmproj-Raj-1.7B-Q8_0.gguf"
+            }
+        }
+
+        var files: [String] { [modelFile, projectorFile] }
+    }
 
     enum EngineError: LocalizedError {
         case loadFailed(String)
@@ -29,14 +46,14 @@ nonisolated final class RajEngine: SpeechEngine, @unchecked Sendable {
     private let sampler: UnsafeMutablePointer<llama_sampler>
     private let batch: OpaquePointer
 
-    init(directory: URL) throws {
+    init(directory: URL, variant: Variant) throws {
         Self.initializeBackend()
 
         var modelParams = llama_model_default_params()
         modelParams.n_gpu_layers = 999
         guard let model = llama_model_load_from_file(
-            directory.appendingPathComponent(Self.modelFile).path, modelParams)
-        else { throw EngineError.loadFailed(Self.modelFile) }
+            directory.appendingPathComponent(variant.modelFile).path, modelParams)
+        else { throw EngineError.loadFailed(variant.modelFile) }
 
         var contextParams = llama_context_default_params()
         contextParams.n_ctx = 8192
@@ -52,11 +69,11 @@ nonisolated final class RajEngine: SpeechEngine, @unchecked Sendable {
         mediaParams.use_gpu = true
         mediaParams.print_timings = false
         guard let media = mtmd_init_from_file(
-            directory.appendingPathComponent(Self.projectorFile).path, model, mediaParams)
+            directory.appendingPathComponent(variant.projectorFile).path, model, mediaParams)
         else {
             llama_free(context)
             llama_model_free(model)
-            throw EngineError.loadFailed(Self.projectorFile)
+            throw EngineError.loadFailed(variant.projectorFile)
         }
 
         let sampler = llama_sampler_chain_init(llama_sampler_chain_default_params())!

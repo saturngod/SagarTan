@@ -72,10 +72,11 @@ NOTICE (reproduced from the Nara SAR release):
 (https://huggingface.co/freococo/myanmar_asr), Apache License 2.0.
 Changes: ported from PyTorch to Swift on Accelerate; greedy CTC decoding as in the original.
 
-## Raj 1.7B
+## Raj 0.6B and Raj 1.7B
 
-Raj 1.7B (https://huggingface.co/aungzaythant/Raj-1.7B) is an Apache License 2.0
-fine-tune of Qwen3-ASR-1.7B; the original Qwen materials keep their upstream license.
+Raj 0.6B (https://huggingface.co/aungzaythant/Raj-0.6B) is an Apache License 2.0
+fine-tune of Qwen3-ASR-0.6B. Raj 1.7B (https://huggingface.co/aungzaythant/Raj-1.7B) is an
+Apache License 2.0 fine-tune of Qwen3-ASR-1.7B. The original Qwen materials keep their upstream license.
 It runs on llama.cpp (https://github.com/ggml-org/llama.cpp), MIT License,
 Copyright (c) 2023-2026 The ggml authors.
 

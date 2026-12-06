@@ -12,7 +12,7 @@ struct ASRModel: Identifiable, Hashable {
     let approxSize: String
     let kind: Kind
 
-    nonisolated enum Kind: Hashable, Sendable { case conformer, raj, nara }
+    nonisolated enum Kind: Hashable, Sendable { case conformer, raj(RajEngine.Variant), nara }
 
     static let all: [ASRModel] = [
         ASRModel(
@@ -26,14 +26,24 @@ struct ASRModel: Identifiable, Hashable {
             kind: .conformer
         ),
         ASRModel(
+            id: "raj-0.6b-gguf",
+            name: "Raj 0.6B (Qwen3-ASR)",
+            summary: "Compact Burmese + English model with word spacing. Lighter and faster; best for everyday dictation.",
+            repo: "aungzaythant/Raj-0.6B",
+            subfolder: "gguf",
+            files: RajEngine.Variant.small.files,
+            approxSize: "850 MB",
+            kind: .raj(.small)
+        ),
+        ASRModel(
             id: "raj-1.7b-gguf",
             name: "Raj 1.7B (Qwen3-ASR)",
             summary: "Larger Burmese + English model with word spacing. More accurate, slower; best on Apple Silicon.",
             repo: "aungzaythant/Raj-1.7B",
             subfolder: "gguf",
-            files: RajEngine.files,
+            files: RajEngine.Variant.large.files,
             approxSize: "2.2 GB",
-            kind: .raj
+            kind: .raj(.large)
         ),
         ASRModel(
             id: "nara-sar",
@@ -63,7 +73,7 @@ struct ASRModel: Identifiable, Hashable {
     nonisolated static func makeEngine(_ kind: Kind, directory: URL) throws -> SpeechEngine {
         switch kind {
         case .conformer: try ConformerCTC(directory: directory)
-        case .raj: try RajEngine(directory: directory)
+        case let .raj(variant): try RajEngine(directory: directory, variant: variant)
         case .nara: try NaraEngine(directory: directory)
         }
     }
