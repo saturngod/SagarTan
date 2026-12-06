@@ -12,7 +12,7 @@ struct ASRModel: Identifiable, Hashable {
     let approxSize: String
     let kind: Kind
 
-    nonisolated enum Kind: Hashable, Sendable { case conformer, raj }
+    nonisolated enum Kind: Hashable, Sendable { case conformer, raj, nara }
 
     static let all: [ASRModel] = [
         ASRModel(
@@ -35,6 +35,16 @@ struct ASRModel: Identifiable, Hashable {
             approxSize: "2.2 GB",
             kind: .raj
         ),
+        ASRModel(
+            id: "nara-sar",
+            name: "Nara SAR",
+            summary: "Burmese + English, with a language model and Burmese spelling rules. Powered by Nara SAR.",
+            repo: "YeeNyunn/nara-sar",
+            subfolder: "",
+            files: NaraEngine.files,
+            approxSize: "1.4 GB",
+            kind: .nara
+        ),
     ]
 
     static func find(_ id: String) -> ASRModel? { all.first { $0.id == id } }
@@ -54,6 +64,7 @@ struct ASRModel: Identifiable, Hashable {
         switch kind {
         case .conformer: try ConformerCTC(directory: directory)
         case .raj: try RajEngine(directory: directory)
+        case .nara: try NaraEngine(directory: directory)
         }
     }
 

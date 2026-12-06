@@ -1,3 +1,5 @@
+// Derived from freococo/myanmar_asr model.py and transcribe.py (Apache-2.0).
+// Modified: ported to Swift on Accelerate. See Credits/ThirdPartyNotices.md.
 import Accelerate
 import Foundation
 

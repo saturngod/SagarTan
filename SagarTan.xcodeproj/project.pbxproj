@@ -7,11 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		6593814930C5D65E0089F9E2 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 6593814830C5D65E0089F9E2 /* AppIcon.icon */; };
 		65A1B0012F00000000000001 /* LlamaCpp in Frameworks */ = {isa = PBXBuildFile; productRef = 65A1B0022F00000000000002 /* LlamaCpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		6593809430C5CB5A0089F9E2 /* SagarTan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SagarTan.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6593814830C5D65E0089F9E2 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -35,6 +37,7 @@
 		6593808B30C5CB5A0089F9E2 = {
 			isa = PBXGroup;
 			children = (
+				6593814830C5D65E0089F9E2 /* AppIcon.icon */,
 				6593809630C5CB5A0089F9E2 /* SagarTan */,
 				6593809530C5CB5A0089F9E2 /* Products */,
 			);
@@ -113,6 +116,7 @@
 		6593809230C5CB5A0089F9E2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				6593814930C5D65E0089F9E2 /* AppIcon.icon in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
