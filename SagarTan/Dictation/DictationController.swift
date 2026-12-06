@@ -50,6 +50,8 @@ final class DictationController {
     let models = ModelManager()
     let microphones = AudioDevices()
     let files = FileTranscription()
+    /// The main window's selected pane, so the menu can open it where it's needed.
+    var pane: AppPane?
     private let hotkeys = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()

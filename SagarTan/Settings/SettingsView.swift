@@ -1,60 +1,77 @@
 import AVFoundation
 import SwiftUI
 
-/// Settings in a System Settings–style sidebar. On macOS 26 the sidebar and toolbar are Liquid Glass;
-/// panes are grouped forms with standard controls, and glass buttons are kept for actions.
-struct SettingsView: View {
-    @Bindable var controller: DictationController
-    @State private var pane: Pane?
-    @State private var permissions = PermissionStatus()
+/// Where the main window's sidebar points.
+enum AppPane: String, CaseIterable, Identifiable {
+    case transcribe, general, models, permissions
 
-    enum Pane: String, CaseIterable, Identifiable {
-        case general, models, permissions
+    static let settings: [AppPane] = [.general, .models, .permissions]
 
-        var id: Self { self }
-        var title: String {
-            switch self {
-            case .general: "General"
-            case .models: "Models"
-            case .permissions: "Permissions"
-            }
-        }
-        var symbol: String {
-            switch self {
-            case .general: "gearshape"
-            case .models: "waveform"
-            case .permissions: "lock.shield"
-            }
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .transcribe: "Transcribe File"
+        case .general: "General"
+        case .models: "Models"
+        case .permissions: "Permissions"
         }
     }
+    var symbol: String {
+        switch self {
+        case .transcribe: "waveform.badge.plus"
+        case .general: "gearshape"
+        case .models: "waveform"
+        case .permissions: "lock.shield"
+        }
+    }
+}
+
+/// The one app window: Transcribe File plus the settings panes, in a System Settings–style sidebar.
+/// On macOS 26 the sidebar and toolbar are Liquid Glass; panes use standard controls.
+struct MainWindowView: View {
+    @Bindable var controller: DictationController
+    @State private var permissions = PermissionStatus()
+
+    private var pane: AppPane { controller.pane ?? .general }
 
     var body: some View {
         NavigationSplitView {
-            List(Pane.allCases, selection: $pane) { pane in
-                Label(pane.title, systemImage: pane.symbol)
-                    .badge(pane == .permissions ? permissions.missingCount : 0)
-                    .tag(pane)
+            List(selection: $controller.pane) {
+                Section {
+                    row(.transcribe)
+                }
+                Section("Settings") {
+                    ForEach(AppPane.settings) { row($0) }
+                }
             }
-            .navigationSplitViewColumnWidth(180)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 210, max: 260)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Group {
-                switch pane ?? .general {
+                switch pane {
+                case .transcribe: FileTranscriptionView(controller: controller)
                 case .general: GeneralPane(controller: controller)
                 case .models: ModelsPane(controller: controller)
                 case .permissions: PermissionsPane(status: permissions)
                 }
             }
-            .navigationTitle((pane ?? .general).title)
+            .navigationTitle(pane.title)
         }
-        .frame(width: 720, height: 520)
+        .frame(minWidth: 780, minHeight: 540)
         .onAppear {
-            if pane == nil {
-                pane = controller.models.readyIDs.isEmpty ? .models
-                     : permissions.missingCount > 0 ? .permissions : .general
+            if controller.pane == nil {
+                controller.pane = controller.models.readyIDs.isEmpty ? .models
+                    : permissions.missingCount > 0 ? .permissions : .transcribe
             }
         }
+        .onDisappear { controller.releaseFileModel() }
         .task { await permissions.watch() }
+    }
+
+    private func row(_ pane: AppPane) -> some View {
+        Label(pane.title, systemImage: pane.symbol)
+            .badge(pane == .permissions ? permissions.missingCount : 0)
+            .tag(pane)
     }
 }
 
@@ -62,7 +79,6 @@ struct SettingsView: View {
 
 private struct GeneralPane: View {
     @Bindable var controller: DictationController
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Form {
@@ -88,20 +104,6 @@ private struct GeneralPane: View {
                 }
             }
 
-            Section {
-                LabeledContent {
-                    Button("Open…") {
-                        openWindow(id: "transcribe-file")
-                        NSApp.activate()
-                    }
-                    .buttonStyle(.glass)
-                } label: {
-                    Text("Transcribe a file")
-                    Text("Turn an audio file into text or SRT subtitles.")
-                }
-            } header: {
-                Text("Files")
-            }
         }
         .formStyle(.grouped)
     }
@@ -118,16 +120,16 @@ private struct ModelsPane: View {
         Form {
             Section {
                 if ready.isEmpty {
-                    LabeledContent("Speech model") {
+                    LabeledContent("Dictation model") {
                         Text("Download a model below").foregroundStyle(.secondary)
                     }
                 } else {
-                    Picker("Speech model", selection: $controller.selectedModelID) {
+                    Picker("Dictation model", selection: $controller.selectedModelID) {
                         ForEach(ready) { Text($0.name).tag($0.id) }
                     }
                 }
             } footer: {
-                Text("Used for dictation and for transcribing files. Models run on this Mac; your audio never leaves it.")
+                Text("Used for dictation. Transcribe File has its own model picker. Models run on this Mac; your audio never leaves it.")
             }
 
             Section("Available Models") {

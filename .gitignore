@@ -4,3 +4,5 @@ DerivedData/
 __pycache__/
 .build/
 .swiftpm/
+build/
+build.sh

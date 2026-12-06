@@ -14,7 +14,6 @@ struct FileTranscriptionView: View {
     @State private var player = SegmentPlayer()
     @State private var notice: String?
     @State private var noticeTask: Task<Void, Never>?
-    @Environment(\.openWindow) private var openWindow
 
     private var job: FileTranscription { controller.files }
     private var readyModels: [ASRModel] { ASRModel.all.filter { controller.models.readyIDs.contains($0.id) } }
@@ -27,7 +26,6 @@ struct FileTranscriptionView: View {
 
     var body: some View {
         content
-            .frame(minWidth: 560, minHeight: 420)
             .navigationTitle(job.fileURL?.lastPathComponent ?? "Transcribe File")
             .navigationSubtitle(subtitle)
             .toolbar { toolbar }
@@ -45,10 +43,7 @@ struct FileTranscriptionView: View {
             .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio]) { result in
                 if case .success(let url) = result { open(url) }
             }
-            .onDisappear {
-                player.stop()
-                controller.releaseFileModel()
-            }
+            .onDisappear { player.stop() }
     }
 
     // MARK: Content
@@ -287,8 +282,7 @@ struct FileTranscriptionView: View {
     }
 
     private func openSettings() {
-        openWindow(id: "settings")
-        NSApp.activate()
+        controller.pane = .models
     }
 
     private func copy(_ option: TranscriptFormat) {

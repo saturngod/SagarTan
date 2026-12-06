@@ -26,7 +26,12 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
 - `SagarTan/Models/` — `ModelCatalog` (`ASRModel.all`, `Kind`, `makeEngine`) and `ModelManager` (downloads).
 - `SagarTan/Dictation/` — `DictationController` (state machine, live loop), `AudioRecorder`, `AudioDevices`
   (mic picker), `HotkeyMonitor`/`Shortcut`, `TextInserter` (⌘V paste, clipboard restore), `Transcriber`.
-- `SagarTan/Overlay/` — non-activating bottom panel. `SagarTan/Settings/` — models, mic, shortcut, permissions.
+- `SagarTan/Overlay/` — non-activating bottom panel.
+- `SagarTan/Settings/` — `MainWindowView`, the app's single window: a sidebar with Transcribe File plus the
+  General / Models / Permissions settings panes (`AppPane`; `controller.pane` picks it from the menu).
+- `SagarTan/FileTranscription/` — audio file → 16 kHz (`AudioFileLoader`), pause-based `SpeechSegmenter`
+  (≤15 s), `FileTranscription` job, Text/SRT export. Files have their own model (`fileModelID`), loaded in a
+  second `Transcriber` only when it differs from the dictation model.
 - `Packages/LlamaCpp/` — local SwiftPM package with the official ggml-org llama.cpp xcframework as a
   binary target (pinned tag + checksum). Update via new URL + `swift package compute-checksum`.
 

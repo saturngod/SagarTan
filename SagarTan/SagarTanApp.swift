@@ -18,17 +18,12 @@ struct SagarTanApp: App {
             Image(systemName: controller.state == .listening ? "waveform.circle.fill" : "waveform")
         }
 
-        Window("SagarTan Settings", id: "settings") {
-            SettingsView(controller: controller)
+        Window("SagarTan", id: "main") {
+            MainWindowView(controller: controller)
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 860, height: 600)
+        .windowResizability(.contentMinSize)
         .defaultLaunchBehavior(controller.models.readyIDs.isEmpty ? .presented : .suppressed)
-
-        Window("Transcribe File", id: "transcribe-file") {
-            FileTranscriptionView(controller: controller)
-        }
-        .defaultSize(width: 720, height: 540)
-        .defaultLaunchBehavior(.suppressed)
     }
 }
 
@@ -42,18 +37,18 @@ private struct MenuContent: View {
         }
         Text("Shortcut: \(controller.shortcut.display)")
         Text("Model: \(controller.selectedModel?.name ?? "none")")
-        Button("Transcribe File…") {
-            openWindow(id: "transcribe-file")
-            NSApp.activate()
-        }
+        Button("Transcribe File…") { show(.transcribe) }
         .keyboardShortcut("o")
         Divider()
-        Button("Settings…") {
-            openWindow(id: "settings")
-            NSApp.activate()
-        }
+        Button("Settings…") { show(.general) }
         .keyboardShortcut(",")
         Button("Quit SagarTan") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    private func show(_ pane: AppPane) {
+        controller.pane = pane
+        openWindow(id: "main")
+        NSApp.activate()
     }
 }
