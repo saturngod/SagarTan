@@ -385,8 +385,26 @@ private struct ShortcutRecorder: View {
     @State private var recording = false
     @State private var peak: NSEvent.ModifierFlags = []
     @State private var monitor: Any?
+    /// A key was pressed during this hold of the modifiers.
+    @State private var sawKey = false
 
     var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            row
+            if recording {
+                // A key another app holds as its hot key never reaches this window, so holding
+                // ⌃⌘ and pressing it would look like ⌃⌘ alone.
+                Text("If a key doesn't show up, another app already uses that combination.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .animation(.snappy, value: recording)
+        .onDisappear(perform: stop)
+    }
+
+    private var row: some View {
         HStack(spacing: 8) {
             if !recording && controller.shortcut != .default {
                 Button("Reset to Default", systemImage: "arrow.counterclockwise") {
@@ -411,35 +429,52 @@ private struct ShortcutRecorder: View {
             .accessibilityLabel("Shortcut \(controller.shortcut.display)")
             .accessibilityHint("Records a new shortcut")
         }
-        .animation(.snappy, value: recording)
-        .onDisappear(perform: stop)
     }
 
     private func begin() {
         recording = true
         peak = []
+        sawKey = false
         controller.pauseHotkey(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { event in
-            let flags = event.modifierFlags.intersection(Shortcut.relevant)
-            if event.type == .keyDown {
-                if event.keyCode == 53, flags.isEmpty { stop(); return nil } // Esc cancels
-                guard !flags.isEmpty else { NSSound.beep(); return nil }
-                controller.shortcut = Shortcut(modifiers: flags.rawValue, keyCode: event.keyCode,
-                                               keyLabel: Shortcut.label(for: event))
-                stop()
-                return nil
-            }
-            if flags.isEmpty {
-                // All modifiers released: a modifier-only shortcut needs at least two keys.
-                if peak.subtracting(.function).rawValue.nonzeroBitCount >= 2 || peak.contains(.function) {
-                    controller.shortcut = Shortcut(modifiers: peak.rawValue)
-                    stop()
-                }
-                peak = []
-            } else {
-                peak.formUnion(flags)
-            }
+            handle(event)
             return nil
+        }
+    }
+
+    private func handle(_ event: NSEvent) {
+        var flags = event.modifierFlags.intersection(Shortcut.relevant)
+        if event.type == .keyDown {
+            guard !event.isARepeat else { return }
+            if event.keyCode == 53, flags.isEmpty { stop(); return } // Esc cancels
+            // Only a key pressed while modifiers are held stops them saving on release; a bare key
+            // has no release to reset the flag.
+            if !peak.isEmpty { sawKey = true }
+            flags.remove(.function) // can't be part of a hot key; see Shortcut.normalized
+            let pressed = Shortcut(modifiers: flags.rawValue, keyCode: event.keyCode,
+                                   keyLabel: Shortcut.label(for: event))
+            // A key needs a modifier (F-keys excepted), mustn't be one of macOS's own shortcuts,
+            // and macOS must accept it as a hot key.
+            guard let candidate = pressed.normalized, !candidate.isReservedBySystem,
+                  HotkeyMonitor.canRegister(candidate) else {
+                NSSound.beep()
+                return
+            }
+            controller.shortcut = candidate
+            stop()
+            return
+        }
+        if flags.isEmpty {
+            // All modifiers released. A modifier-only shortcut needs at least two keys, and not
+            // if a key was pressed with them: that key was refused, not left out.
+            if !sawKey, let candidate = Shortcut(modifiers: peak.rawValue).normalized {
+                controller.shortcut = candidate
+                stop()
+            }
+            peak = []
+            sawKey = false
+        } else {
+            peak.formUnion(flags)
         }
     }
 

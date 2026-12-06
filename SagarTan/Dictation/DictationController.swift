@@ -64,7 +64,9 @@ final class DictationController {
     init() {
         if let data = UserDefaults.standard.data(forKey: "shortcut"),
            let saved = try? JSONDecoder().decode(Shortcut.self, from: data) {
-            shortcut = saved
+            // Older builds could save a key with only fn (e.g. "fn ←"), which would now take that
+            // key away from every app.
+            shortcut = saved.normalized ?? .default
         } else {
             shortcut = .default
         }
