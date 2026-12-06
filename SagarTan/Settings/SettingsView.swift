@@ -31,6 +31,7 @@ enum AppPane: String, CaseIterable, Identifiable {
 struct MainWindowView: View {
     @Bindable var controller: DictationController
     @State private var permissions = PermissionStatus()
+    @Environment(\.openWindow) private var openWindow
 
     private var pane: AppPane { controller.pane ?? .general }
 
@@ -52,7 +53,7 @@ struct MainWindowView: View {
                 case .transcribe: FileTranscriptionView(controller: controller)
                 case .general: GeneralPane(controller: controller)
                 case .models: ModelsPane(controller: controller)
-                case .permissions: PermissionsPane(status: permissions)
+                case .permissions: PermissionsPane(status: permissions, comeBack: bringToFront)
                 }
             }
             .navigationTitle(pane.title)
@@ -64,8 +65,28 @@ struct MainWindowView: View {
                     : permissions.missingCount > 0 ? .permissions : .transcribe
             }
         }
-        .onDisappear { controller.releaseFileModel() }
+        .onAppear {
+            // A menu-bar app's window has no Dock icon, so it gets lost behind System Settings or a
+            // permission prompt. Act as a regular app (Dock, ⌘-Tab) while the window is open.
+            NSApp.setActivationPolicy(.regular)
+        }
+        .onDisappear {
+            controller.releaseFileModel()
+            NSApp.setActivationPolicy(.accessory)
+        }
         .task { await permissions.watch() }
+        .onChange(of: permissions.microphone) { _, new in
+            if new == .authorized { bringToFront() }
+        }
+        .onChange(of: permissions.accessibility) { _, granted in
+            if granted { bringToFront() }
+        }
+    }
+
+    /// Pulls the window back in front after the user answers a prompt or grants access in System Settings.
+    private func bringToFront() {
+        openWindow(id: "main")
+        NSApp.activate()
     }
 
     private func row(_ pane: AppPane) -> some View {
@@ -280,6 +301,7 @@ final class PermissionStatus {
 
 private struct PermissionsPane: View {
     var status: PermissionStatus
+    var comeBack: () -> Void
 
     var body: some View {
         Form {
@@ -287,7 +309,12 @@ private struct PermissionsPane: View {
                 row("Microphone", symbol: "mic.fill", granted: status.microphone == .authorized,
                     detail: "To hear you while you dictate.") {
                     if status.microphone == .notDetermined {
-                        AVCaptureDevice.requestAccess(for: .audio) { _ in }
+                        AVCaptureDevice.requestAccess(for: .audio) { _ in
+                            DispatchQueue.main.async {
+                                status.refresh()
+                                comeBack()
+                            }
+                        }
                     } else {
                         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
                     }
