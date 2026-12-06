@@ -24,7 +24,7 @@ install besides the app — no Python, no Homebrew.
 - **Your own shortcut**: modifier keys alone (default ⌥⌘, fires on release) or modifiers plus a key.
 - **Microphone picker** that follows devices as they are plugged in or removed.
 - **Transcribe File**: drop in MP3, M4A, WAV, AIFF or a video (MP4, MOV, M4V), fix any line, and export plain text or SRT subtitles.
-- **Three on-device models**, downloaded from Hugging Face inside the app.
+- **Four on-device models**, downloaded from Hugging Face inside the app.
 
 ## Install
 
@@ -43,23 +43,23 @@ you press ⌘V.
 
 | | Myanmar ASR | Raj 0.6B | Raj 1.7B | Nara SAR |
 |---|---|---|---|---|
-| Load | 0.14 s | — | 0.73 s | 0.09 s\* |
-| Transcribe 3 s clip | 0.02 s | — | 1.25 s | 0.35 s |
-| Transcribe 25 s | 0.10 s | — | 7.4–9.5 s | 2.9 s |
+| Load | 0.14 s | 0.38 s | 0.73 s | 0.09 s\* |
+| Transcribe 3 s clip | 0.02 s | 0.75 s | 1.25 s | 0.35 s |
+| Transcribe 25 s | 0.10 s | 5.2 s | 7.4–9.5 s | 2.9 s |
 | Download | 95 MB | 850 MB | 2.2 GB | 1.4 GB |
 | Runs on | CPU (Accelerate) | GPU (llama.cpp, Metal) | GPU (llama.cpp, Metal) | CPU (Accelerate) |
 | Languages | Burmese | Burmese + English | Burmese + English | Burmese + English |
 | Word spacing | No | Yes | Yes | Yes |
 
-Measured on an M1 Pro MacBook Pro with the model already loaded, best of three runs. Raj 0.6B hasn't
-been measured on that machine yet.
+Measured on an M1 Pro MacBook Pro with the model already loaded, best of three runs. Run on the
+same audio, Raj 0.6B was about 1.9× faster than Raj 1.7B on a 3 s clip and 1.3× faster on 25 s.
 
 \* Nara SAR's weights are memory-mapped, so the first transcription after launch takes a few extra seconds.
 Raj generates text token by token, so its time grows with how long you speak. Nara SAR works in
 10-second pieces and reuses finished ones while you dictate.
 
 - **Myanmar ASR** — fastest; the live text keeps up as you speak.
-- **Raj 0.6B** — the compact Raj: a smaller download and quicker replies, for everyday dictation.
+- **Raj 0.6B** — the compact Raj: under half the download of 1.7B and faster, for everyday dictation.
 - **Raj 1.7B** — best for Burmese mixed with English words and names; works best on Apple Silicon.
 - **Nara SAR** — a middle ground, with a beam-search decoder, a character language model and Burmese syllable rules.
 
