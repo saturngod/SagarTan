@@ -25,12 +25,18 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
     325M) with its CTC prefix beam search, `language.lm` char 6-gram LM and Burmese syllable gate.
 - `SagarTan/Models/` — `ModelCatalog` (`ASRModel.all`, `Kind`, `makeEngine`) and `ModelManager` (downloads).
 - `SagarTan/Dictation/` — `DictationController` (state machine, live loop), `AudioRecorder`, `AudioDevices`
-  (mic picker), `HotkeyMonitor`/`Shortcut`, `TextInserter` (⌘V paste, clipboard restore), `Transcriber`.
+  (mic picker), `HotkeyMonitor`/`Shortcut` (both in `Shortcut.swift`), `TextInserter` (⌘V paste, clipboard
+  restore), `Transcriber`.
+  - `AudioRecorder` uses an **AudioQueue**, not AVAudioEngine: the engine's input node stays locked to the
+    default (aggregate) device's format, so a picked mic with a different sample rate records silence. The
+    queue takes a device **UID** (`kAudioQueueProperty_CurrentDevice`) and converts to 16 kHz Float32 itself.
+  - `AudioDevices` keys the selection by UID (`activeDeviceUID`, nil = system default) and hides Core Audio's
+    private `CADefaultDeviceAggregate*` devices.
 - `SagarTan/Overlay/` — non-activating bottom panel.
-- `SagarTan/Settings/` — `MainWindowView`, the app's single window: a sidebar with Transcribe File plus the
+- `SagarTan/Settings/` — `MainWindowView` (in `SettingsView.swift`), the app's single window: a sidebar with Transcribe File plus the
   General / Models / Permissions settings panes (`AppPane`; `controller.pane` picks it from the menu).
 - `SagarTan/FileTranscription/` — audio or video file (MP4/MOV/M4V) → 16 kHz via AVAssetReader (`AudioFileLoader`), pause-based `SpeechSegmenter`
-  (≤15 s), `FileTranscription` job, Text/SRT export. Files have their own model (`fileModelID`), loaded in a
+  (≤15 s), `FileTranscription` job, Text/SRT export, `SegmentPlayer` (play one segment back via AVPlayer). Files have their own model (`fileModelID`), loaded in a
   second `Transcriber` only when it differs from the dictation model.
 - `Packages/LlamaCpp/` — local SwiftPM package with the official ggml-org llama.cpp xcframework as a
   binary target (pinned tag + checksum). Update via new URL + `swift package compute-checksum`.
@@ -51,8 +57,10 @@ xcodebuild -project SagarTan.xcodeproj -scheme SagarTan -configuration Debug -de
 - Debug uses `-O` (the Accelerate loops are ~20× slower unoptimised) and hardened runtime **off**
   (ad-hoc signing can't load llama.framework under library validation). Release keeps it on.
 - App sandbox is off (needs global key monitoring and synthetic ⌘V).
-- No signing team is set yet: ad-hoc builds lose the Accessibility grant on every rebuild, so paste
-  falls back to "copied, press ⌘V". Setting a team in Signing & Capabilities fixes it.
+- No signing team is set in the project: ad-hoc Debug builds lose the Accessibility grant on every rebuild,
+  so paste falls back to "copied, press ⌘V". Setting a team in Signing & Capabilities fixes it.
+- `build.sh` (local, gitignored) archives Release with Developer ID, builds the DMG, notarises and staples
+  (`SKIP_NOTARIZE=1` to skip). It holds account settings: never commit it or copy its values elsewhere.
 - llama.cpp's Metal backend asserts if the process exits with a model loaded; `Transcriber.unload()`
   runs on `willTerminate`.
 
@@ -67,5 +75,4 @@ Don't install Python packages to test.
 
 ## Not done yet
 
-- DMG packaging / Developer ID signing and notarisation (deferred).
-- `installTap` is deprecated in macOS 27 (warning only).
+- Signing team in the Xcode project itself (only `build.sh` sets one), so Debug builds stay ad-hoc.

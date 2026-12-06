@@ -138,7 +138,7 @@ final class DictationController {
             return
         }
         do {
-            try recorder.start(deviceID: microphones.activeDeviceID)
+            try recorder.start(deviceUID: microphones.activeDeviceUID)
         } catch {
             return showError("Couldn't start the microphone: \(error.localizedDescription)")
         }

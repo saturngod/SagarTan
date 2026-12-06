@@ -34,17 +34,20 @@ final class AudioDevices {
     }
 
     /// The device to record from: the chosen one if it's still connected, else the system default.
-    var activeDeviceID: AudioDeviceID? {
-        guard let selectedUID else { return nil }
-        return inputs.first { $0.uid == selectedUID }?.id
+    var activeDeviceUID: String? {
+        guard let selectedUID, inputs.contains(where: { $0.uid == selectedUID }) else { return nil }
+        return selectedUID
     }
 
-    var isSelectedMissing: Bool { selectedUID != nil && activeDeviceID == nil }
+    var isSelectedMissing: Bool { selectedUID != nil && activeDeviceUID == nil }
 
     func refresh() {
         inputs = Self.allDeviceIDs().compactMap { id in
             guard Self.hasInput(id), let uid = Self.string(id, kAudioDevicePropertyDeviceUID),
-                  let name = Self.string(id, kAudioObjectPropertyName) else { return nil }
+                  let name = Self.string(id, kAudioObjectPropertyName),
+                  // Core Audio's private aggregate that AVAudioEngine-based apps create.
+                  !uid.hasPrefix("CADefaultDeviceAggregate"), !name.hasPrefix("CADefaultDeviceAggregate")
+            else { return nil }
             return AudioInputDevice(id: id, uid: uid, name: name)
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
