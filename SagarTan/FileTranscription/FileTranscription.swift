@@ -1,0 +1,85 @@
+import Foundation
+import Observation
+
+/// Transcribes a dropped audio file segment by segment, keeping timestamps for SRT.
+@Observable
+final class FileTranscription {
+    enum Phase: Equatable {
+        case idle
+        case loading
+        case transcribing
+        case done
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .idle
+    private(set) var fileURL: URL?
+    private(set) var segments: [TranscriptSegment] = []
+    private(set) var progress: Double = 0
+    private(set) var duration: Double = 0
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    var isBusy: Bool { phase == .loading || phase == .transcribing }
+
+    func start(_ url: URL, model: ASRModel?, transcriber: Transcriber) {
+        task?.cancel()
+        fileURL = url
+        segments = []
+        progress = 0
+        duration = 0
+        guard let model, model.isReady else {
+            phase = .failed("Download a model in SagarTan Settings first.")
+            return
+        }
+        phase = .loading
+        task = Task { [weak self] in
+            guard let self else { return }
+            do {
+                async let loading = Task.detached(priority: .userInitiated) {
+                    let samples = try AudioFileLoader.load(url)
+                    return (samples, SpeechSegmenter.segments(samples))
+                }.value
+                try await transcriber.prepare(model)
+                let (samples, ranges) = try await loading
+                try Task.checkCancellation()
+
+                let rate = AudioRecorder.sampleRate
+                duration = Double(samples.count) / rate
+                phase = .transcribing
+                for (index, range) in ranges.enumerated() {
+                    try Task.checkCancellation()
+                    let text = try await transcriber.transcribe(Array(samples[range]))
+                    try Task.checkCancellation()
+                    segments.append(TranscriptSegment(
+                        id: index,
+                        start: Double(range.lowerBound) / rate,
+                        end: Double(range.upperBound) / rate,
+                        text: text.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    progress = Double(index + 1) / Double(ranges.count)
+                }
+                progress = 1
+                phase = .done
+            } catch is CancellationError {
+                // reset() or a new file took over.
+            } catch {
+                phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        phase = segments.isEmpty ? .idle : .done
+    }
+
+    func reset() {
+        task?.cancel()
+        task = nil
+        phase = .idle
+        fileURL = nil
+        segments = []
+        progress = 0
+        duration = 0
+    }
+}

@@ -38,6 +38,7 @@ final class DictationController {
 
     let models = ModelManager()
     let microphones = AudioDevices()
+    let files = FileTranscription()
     private let hotkeys = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
@@ -65,6 +66,11 @@ final class DictationController {
                                                object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.transcriber.unload() }
         }
+    }
+
+    /// Transcribes an audio file with the selected model, for the Transcribe File window.
+    func transcribeFile(_ url: URL) {
+        files.start(url, model: selectedModel, transcriber: transcriber)
     }
 
     /// While the settings window records a new shortcut, the old one must not fire.

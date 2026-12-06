@@ -25,11 +25,17 @@ nonisolated final class AudioRecorder: @unchecked Sendable {
         engine = AVAudioEngine()
         let input = engine.inputNode
         if var id = deviceID {
-            let status: OSStatus = input.withAudioUnit { (unit: borrowing AudioUnit?) in
-                guard let unit = copy unit else { return noErr }
+            func setDevice(_ unit: AudioUnit?) -> OSStatus {
+                guard let unit else { return noErr }
                 return AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
                                             kAudioUnitScope_Global, 0, &id,
                                             UInt32(MemoryLayout<AudioDeviceID>.size))
+            }
+            let status: OSStatus
+            if #available(macOS 27.0, *) {
+                status = input.withAudioUnit { (unit: borrowing AudioUnit?) in setDevice(copy unit) }
+            } else {
+                status = setDevice(input.audioUnit)
             }
             if status != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
         }

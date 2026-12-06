@@ -23,6 +23,12 @@ struct SagarTanApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(controller.models.readyIDs.isEmpty ? .presented : .suppressed)
+
+        Window("Transcribe File", id: "transcribe-file") {
+            FileTranscriptionView(controller: controller)
+        }
+        .defaultSize(width: 620, height: 480)
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 
@@ -36,6 +42,11 @@ private struct MenuContent: View {
         }
         Text("Shortcut: \(controller.shortcut.display)")
         Text("Model: \(controller.selectedModel?.name ?? "none")")
+        Button("Transcribe File…") {
+            openWindow(id: "transcribe-file")
+            NSApp.activate()
+        }
+        .keyboardShortcut("o")
         Divider()
         Button("Settings…") {
             openWindow(id: "settings")
