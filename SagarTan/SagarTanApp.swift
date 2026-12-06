@@ -6,27 +6,43 @@
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct SagarTanApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @State private var controller = DictationController()
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        MenuBarExtra {
+            MenuContent(controller: controller)
+        } label: {
+            Image(systemName: controller.state == .listening ? "waveform.circle.fill" : "waveform")
         }
-        .modelContainer(sharedModelContainer)
+
+        Window("SagarTan Settings", id: "settings") {
+            SettingsView(controller: controller)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(controller.models.readyIDs.isEmpty ? .presented : .suppressed)
+    }
+}
+
+private struct MenuContent: View {
+    var controller: DictationController
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button(controller.state == .listening ? "Stop & Insert" : "Start Dictation") {
+            controller.toggle()
+        }
+        Text("Shortcut: \(controller.shortcut.display)")
+        Text("Model: \(controller.selectedModel?.name ?? "none")")
+        Divider()
+        Button("Settings…") {
+            openWindow(id: "settings")
+            NSApp.activate()
+        }
+        .keyboardShortcut(",")
+        Button("Quit SagarTan") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }

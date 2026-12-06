@@ -1,0 +1,184 @@
+import AppKit
+import AVFoundation
+import Observation
+
+/// Ties it together: shortcut → record + live transcript in the overlay → shortcut → paste.
+@Observable
+final class DictationController {
+    enum State: Equatable {
+        case idle
+        case loading
+        case listening
+        case finishing
+        case error(String)
+    }
+
+    private(set) var state: State = .idle
+    private(set) var liveText = ""
+    private(set) var level: Float = 0
+
+    var shortcut: Shortcut {
+        didSet {
+            hotkeys.shortcut = shortcut
+            if let data = try? JSONEncoder().encode(shortcut) {
+                UserDefaults.standard.set(data, forKey: "shortcut")
+            }
+        }
+    }
+
+    var selectedModelID: String {
+        didSet {
+            UserDefaults.standard.set(selectedModelID, forKey: "selectedModel")
+            preload()
+        }
+    }
+
+    var shortcutHint: String { shortcut.display }
+    var selectedModel: ASRModel? { ASRModel.find(selectedModelID) }
+
+    let models = ModelManager()
+    private let hotkeys = HotkeyMonitor()
+    private let recorder = AudioRecorder()
+    private let transcriber = Transcriber()
+    @ObservationIgnored private lazy var panel = OverlayPanel(controller: self)
+    @ObservationIgnored private var liveTask: Task<Void, Never>?
+    @ObservationIgnored private var hideTask: Task<Void, Never>?
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: "shortcut"),
+           let saved = try? JSONDecoder().decode(Shortcut.self, from: data) {
+            shortcut = saved
+        } else {
+            shortcut = .default
+        }
+        selectedModelID = UserDefaults.standard.string(forKey: "selectedModel") ?? ASRModel.all[0].id
+
+        hotkeys.shortcut = shortcut
+        hotkeys.onTrigger = { [weak self] in self?.toggle() }
+        hotkeys.onEscape = { [weak self] in self?.cancel() }
+        hotkeys.start()
+        preload()
+    }
+
+    /// While the settings window records a new shortcut, the old one must not fire.
+    func pauseHotkey(_ paused: Bool) { hotkeys.isPaused = paused }
+
+    /// Loads the selected model in the background so the first dictation starts quickly.
+    func preload() {
+        guard let model = selectedModel, model.isReady else { return }
+        Task { try? await transcriber.prepare(model) }
+    }
+
+    func toggle() {
+        switch state {
+        case .idle, .error: start()
+        case .listening, .loading: finish()
+        case .finishing: break
+        }
+    }
+
+    // MARK: Flow
+
+    private func start() {
+        hideTask?.cancel()
+        liveText = ""
+        guard let model = selectedModel, model.isReady else {
+            return showError("Download a model in SagarTan Settings first.")
+        }
+        guard AVCaptureDevice.authorizationStatus(for: .audio) != .denied else {
+            return showError("Microphone access is off. Turn it on in System Settings › Privacy.")
+        }
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .audio) { _ in }
+            return
+        }
+        do {
+            try recorder.start()
+        } catch {
+            return showError("Couldn't start the microphone: \(error.localizedDescription)")
+        }
+        state = .loading
+        panel.present()
+
+        liveTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await transcriber.prepare(model)
+            } catch {
+                recorder.stop()
+                return showError(error.localizedDescription)
+            }
+            if state == .loading { state = .listening }
+            await liveLoop()
+        }
+        Task { [weak self] in
+            while let self, state == .listening || state == .loading {
+                level = recorder.currentLevel
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+        }
+    }
+
+    /// Re-transcribes everything recorded so far, as fast as the model allows.
+    private func liveLoop() async {
+        var transcribedCount = 0
+        while state == .listening, !Task.isCancelled {
+            let audio = recorder.snapshot
+            if audio.count - transcribedCount >= Int(AudioRecorder.sampleRate * 0.4) {
+                transcribedCount = audio.count
+                if let text = try? await transcriber.transcribe(audio), state == .listening {
+                    liveText = text
+                }
+            } else {
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+        }
+    }
+
+    private func finish() {
+        recorder.stop()
+        level = 0
+        state = .finishing
+        let audio = recorder.snapshot
+        let previous = liveTask
+        liveTask = Task { [weak self] in
+            guard let self else { return }
+            await previous?.value // let an in-flight partial finish; the helper runs one job at a time
+            guard state == .finishing else { return }
+            do {
+                let text = try await transcriber.transcribe(audio)
+                guard state == .finishing else { return }
+                hide()
+                try? await Task.sleep(for: .milliseconds(120))
+                TextInserter.insert(text)
+            } catch {
+                showError(error.localizedDescription)
+            }
+        }
+    }
+
+    private func cancel() {
+        guard state != .idle else { return }
+        recorder.stop()
+        liveTask?.cancel()
+        hide()
+    }
+
+    private func hide() {
+        state = .idle
+        liveText = ""
+        level = 0
+        panel.orderOut(nil)
+    }
+
+    private func showError(_ message: String) {
+        state = .error(message)
+        panel.present()
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self, case .error = state else { return }
+            hide()
+        }
+    }
+}
