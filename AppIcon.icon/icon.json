@@ -9,13 +9,13 @@
     {
       "layers" : [
         {
-          "image-name" : "Vibrant Dual-Peak Audio Waveform.png",
-          "name" : "Vibrant Dual-Peak Audio Waveform",
+          "image-name" : "Vibrant Dual-Peak Audio Waveform copy.png",
+          "name" : "Vibrant Dual-Peak Audio Waveform copy",
           "position" : {
-            "scale" : 0.66,
+            "scale" : 1,
             "translation-in-points" : [
-              0,
-              0
+              8,
+              32
             ]
           }
         }
