@@ -9,10 +9,6 @@ struct ASRModel: Identifiable, Hashable {
     /// Folder inside the repo the files live in ("" for the root).
     let subfolder: String
     let files: [String]
-    /// "native-conformer" runs in-process; anything else is a backend in sagartan_helper.py.
-    let backend: String
-    /// pip packages the backend needs.
-    let packages: [String]
     let approxSize: String
 
     static let all: [ASRModel] = [
@@ -23,22 +19,7 @@ struct ASRModel: Identifiable, Hashable {
             repo: "freococo/myanmar_asr",
             subfolder: "",
             files: ConformerCTC.files,
-            backend: "native-conformer",
-            packages: [],
             approxSize: "95 MB"
-        ),
-        ASRModel(
-            id: "raj-1.7b",
-            name: "Raj 1.7B (Qwen3-ASR, MLX)",
-            summary: "Larger Burmese + English model. More accurate, slower. Apple Silicon only; needs Python (uv) for now.",
-            repo: "aungzaythant/Raj-1.7B",
-            subfolder: "mlx",
-            files: ["added_tokens.json", "chat_template.json", "config.json", "generation_config.json",
-                    "merges.txt", "model.safetensors", "preprocessor_config.json", "release.json",
-                    "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json", "vocab.json"],
-            backend: "raj",
-            packages: ["numpy", "mlx-qwen3-asr==0.4.4"],
-            approxSize: "2.5 GB"
         ),
     ]
 
@@ -51,10 +32,8 @@ struct ASRModel: Identifiable, Hashable {
 
     var localDirectory: URL { AppPaths.models.appendingPathComponent(id, isDirectory: true) }
 
-    /// Written once every file is downloaded and the Python packages are installed.
+    /// Written once every file is downloaded.
     var readyMarker: URL { localDirectory.appendingPathComponent(".ready") }
-
-    var isNative: Bool { backend.hasPrefix("native") }
 
     var isReady: Bool { FileManager.default.fileExists(atPath: readyMarker.path) }
 }
@@ -68,6 +47,4 @@ enum AppPaths {
     }()
 
     static var models: URL { support.appendingPathComponent("models", isDirectory: true) }
-    static var venv: URL { support.appendingPathComponent("venv", isDirectory: true) }
-    static var python: URL { venv.appendingPathComponent("bin/python") }
 }

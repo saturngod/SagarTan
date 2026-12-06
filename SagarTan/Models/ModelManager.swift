@@ -1,13 +1,12 @@
 import Foundation
 import Observation
 
-/// Downloads models from Hugging Face and installs the Python packages they need.
+/// Downloads models from Hugging Face.
 @Observable
 final class ModelManager {
     enum Phase: Equatable {
         case idle
         case downloading(Double)
-        case installing(String)
         case failed(String)
     }
 
@@ -25,7 +24,7 @@ final class ModelManager {
 
     func isBusy(_ model: ASRModel) -> Bool {
         switch phase(model) {
-        case .downloading, .installing: true
+        case .downloading: true
         default: false
         }
     }
@@ -35,7 +34,6 @@ final class ModelManager {
         tasks[model.id] = Task {
             do {
                 try await download(model)
-                if !model.packages.isEmpty { try await installPackages(for: model) }
                 FileManager.default.createFile(atPath: model.readyMarker.path, contents: Data())
                 phases[model.id] = .idle
             } catch is CancellationError {
@@ -138,25 +136,6 @@ final class ModelManager {
         }
     }
 
-    // MARK: Python packages
-
-    private func installPackages(for model: ASRModel) async throws {
-        guard let uv = Self.findUV() else { throw DownloadError.noUV }
-        if !FileManager.default.fileExists(atPath: AppPaths.python.path) {
-            phases[model.id] = .installing("Creating Python environment…")
-            try await Shell.run(uv, ["venv", "--python", "3.12", AppPaths.venv.path])
-        }
-        phases[model.id] = .installing("Installing \(model.packages.joined(separator: ", "))…")
-        try await Shell.run(uv, ["pip", "install", "--python", AppPaths.python.path] + model.packages)
-    }
-
-    static func findUV() -> URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let candidates = ["/opt/homebrew/bin/uv", "/usr/local/bin/uv",
-                          "\(home)/.local/bin/uv", "\(home)/.cargo/bin/uv"]
-        return candidates.map(URL.init(fileURLWithPath:))
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
-    }
 }
 
 nonisolated private final class TaskBox: @unchecked Sendable {
@@ -165,38 +144,10 @@ nonisolated private final class TaskBox: @unchecked Sendable {
 
 enum DownloadError: LocalizedError {
     case http(Int, String)
-    case noUV
 
     var errorDescription: String? {
         switch self {
         case let .http(code, file): "Download of \(file) failed (HTTP \(code))."
-        case .noUV: "SagarTan needs “uv” to set up Python. Install it with: brew install uv"
         }
-    }
-}
-
-enum Shell {
-    struct Failure: LocalizedError {
-        let output: String
-        var errorDescription: String? { output.isEmpty ? "Command failed." : String(output.suffix(400)) }
-    }
-
-    /// Runs a command off the main thread and throws its output if it fails.
-    @discardableResult
-    nonisolated static func run(_ exe: URL, _ args: [String]) async throws -> String {
-        try await Task.detached {
-            let p = Process()
-            p.executableURL = exe
-            p.arguments = args
-            let pipe = Pipe()
-            p.standardOutput = pipe
-            p.standardError = pipe
-            try p.run()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            let out = String(decoding: data, as: UTF8.self)
-            guard p.terminationStatus == 0 else { throw Failure(output: out) }
-            return out
-        }.value
     }
 }

@@ -37,6 +37,7 @@ final class DictationController {
     var selectedModel: ASRModel? { ASRModel.find(selectedModelID) }
 
     let models = ModelManager()
+    let microphones = AudioDevices()
     private let hotkeys = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
@@ -93,7 +94,7 @@ final class DictationController {
             return
         }
         do {
-            try recorder.start()
+            try recorder.start(deviceID: microphones.activeDeviceID)
         } catch {
             return showError("Couldn't start the microphone: \(error.localizedDescription)")
         }
@@ -150,7 +151,11 @@ final class DictationController {
                 guard state == .finishing else { return }
                 hide()
                 try? await Task.sleep(for: .milliseconds(120))
-                TextInserter.insert(text)
+                if TextInserter.insert(text) == .copiedOnly {
+                    TextInserter.requestAccessibility()
+                    showError("Copied — press ⌘V to paste. Allow SagarTan in Accessibility to insert automatically.",
+                              for: .seconds(6))
+                }
             } catch {
                 showError(error.localizedDescription)
             }
@@ -171,12 +176,12 @@ final class DictationController {
         panel.orderOut(nil)
     }
 
-    private func showError(_ message: String) {
+    private func showError(_ message: String, for duration: Duration = .seconds(3)) {
         state = .error(message)
         panel.present()
         hideTask?.cancel()
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled, let self, case .error = state else { return }
             hide()
         }

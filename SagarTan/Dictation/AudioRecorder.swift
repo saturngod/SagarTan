@@ -1,10 +1,12 @@
+import AudioToolbox
 import AVFoundation
+import CoreAudio
 
-/// Records the microphone as 16 kHz mono Float32, which both models expect.
+/// Records the microphone as 16 kHz mono Float32, which the model expects.
 nonisolated final class AudioRecorder: @unchecked Sendable {
     static let sampleRate: Double = 16_000
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let lock = NSLock()
     private var samples: [Float] = []
     private var level: Float = 0
@@ -13,12 +15,24 @@ nonisolated final class AudioRecorder: @unchecked Sendable {
                                        sampleRate: AudioRecorder.sampleRate,
                                        channels: 1, interleaved: false)!
 
-    func start() throws {
+    /// Starts recording from `deviceID`, or from the system default input when nil.
+    func start(deviceID: AudioDeviceID?) throws {
         lock.withLock {
             samples.removeAll(keepingCapacity: true)
             level = 0
         }
+        // A fresh engine each time, so switching back to the default device takes effect.
+        engine = AVAudioEngine()
         let input = engine.inputNode
+        if var id = deviceID {
+            let status: OSStatus = input.withAudioUnit { (unit: borrowing AudioUnit?) in
+                guard let unit = copy unit else { return noErr }
+                return AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
+                                            kAudioUnitScope_Global, 0, &id,
+                                            UInt32(MemoryLayout<AudioDeviceID>.size))
+            }
+            if status != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        }
         let format = input.outputFormat(forBus: 0)
         converter = AVAudioConverter(from: format, to: target)
         input.removeTap(onBus: 0)

@@ -11,11 +11,16 @@ struct SettingsView: View {
                 ForEach(ASRModel.all) { model in
                     ModelRow(model: model, controller: controller)
                 }
-                if ModelManager.findUV() == nil {
-                    Label("Raj 1.7B still runs with Python, set up by “uv”. To use it, install uv: brew install uv",
-                          systemImage: "exclamationmark.triangle")
+            }
+
+            Section {
+                MicrophonePicker(devices: controller.microphones)
+            } header: {
+                Text("Microphone")
+            } footer: {
+                if controller.microphones.isSelectedMissing {
+                    Text("The chosen microphone isn't connected, so the system default is used.")
                         .foregroundStyle(.orange)
-                        .font(.callout)
                 }
             }
 
@@ -73,8 +78,6 @@ private struct ModelRow: View {
         switch manager.phase(model) {
         case let .downloading(p):
             ProgressView(value: p) { Text("Downloading… \(Int(p * 100))%").font(.caption) }
-        case let .installing(msg):
-            HStack { ProgressView().controlSize(.small); Text(msg).font(.caption) }
         case let .failed(msg):
             Text(msg).font(.caption).foregroundStyle(.red).textSelection(.enabled)
         case .idle:
@@ -101,6 +104,24 @@ private struct ModelRow: View {
                         controller.preload()
                     }
                 }
+        }
+    }
+}
+
+private struct MicrophonePicker: View {
+    @Bindable var devices: AudioDevices
+
+    var body: some View {
+        Picker("Input", selection: $devices.selectedUID) {
+            Text(devices.defaultName.isEmpty ? "System default" : "System default (\(devices.defaultName))")
+                .tag(String?.none)
+            if !devices.inputs.isEmpty { Divider() }
+            ForEach(devices.inputs) { device in
+                Text(device.name).tag(Optional(device.uid))
+            }
+            if devices.isSelectedMissing, let uid = devices.selectedUID {
+                Text("Disconnected microphone").tag(Optional(uid))
+            }
         }
     }
 }
