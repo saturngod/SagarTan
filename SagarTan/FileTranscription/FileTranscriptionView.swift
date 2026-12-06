@@ -2,149 +2,325 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Drop an audio file, get text or SRT subtitles back.
+/// Drop an audio file, check and fix the transcript line by line, export it as text or SRT subtitles.
+///
+/// Layout follows the HIG for macOS 26: actions live in the window toolbar (drawn as Liquid Glass by the
+/// system), the transcript is plain content, and glass is used only for controls floating above it.
 struct FileTranscriptionView: View {
-    var controller: DictationController
-    @AppStorage("fileTranscriptFormat") private var format: TranscriptFormat = .text
+    @Bindable var controller: DictationController
+    @AppStorage("fileTranscriptFormat") private var format: TranscriptFormat = .srt
     @State private var isTargeted = false
+    @State private var isImporting = false
+    @State private var player = SegmentPlayer()
+    @State private var notice: String?
+    @State private var noticeTask: Task<Void, Never>?
+    @Environment(\.openWindow) private var openWindow
 
     private var job: FileTranscription { controller.files }
+    private var readyModels: [ASRModel] { ASRModel.all.filter { controller.models.readyIDs.contains($0.id) } }
+    /// Picker binding that shows the effective model even if the saved one was deleted.
+    private var fileModelSelection: Binding<String> {
+        Binding(get: { controller.fileModel?.id ?? "" }, set: { controller.fileModelID = $0 })
+    }
+
+    private var hasTranscript: Bool { job.segments.contains { !$0.text.isEmpty } }
 
     var body: some View {
-        VStack(spacing: 12) {
-            switch job.phase {
-            case .idle:
-                dropZone
-            case .loading, .transcribing:
-                progressHeader
-                transcript
-            case .done:
-                resultHeader
-                transcript
-            case .failed(let message):
-                dropZone
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+        content
+            .frame(minWidth: 560, minHeight: 420)
+            .navigationTitle(job.fileURL?.lastPathComponent ?? "Transcribe File")
+            .navigationSubtitle(subtitle)
+            .toolbar { toolbar }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if job.phase != .idle, !isFailed { statusBar }
             }
-        }
-        .padding()
-        .frame(minWidth: 520, minHeight: 380)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first(where: Self.isAudio) else { return false }
-            controller.transcribeFile(url)
-            return true
-        } isTargeted: { isTargeted = $0 }
-        .overlay {
-            if isTargeted && job.phase != .idle {
-                RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, lineWidth: 3).padding(4)
+            .overlay { if isTargeted { dropOverlay } }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard let url = urls.first(where: Self.isAudio) else { return false }
+                open(url)
+                return true
+            } isTargeted: { targeted in
+                withAnimation(.snappy(duration: 0.2)) { isTargeted = targeted }
+            }
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.audio]) { result in
+                if case .success(let url) = result { open(url) }
+            }
+            .onDisappear {
+                player.stop()
+                controller.releaseFileModel()
+            }
+    }
+
+    // MARK: Content
+
+    @ViewBuilder private var content: some View {
+        switch job.phase {
+        case .idle:
+            emptyState
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Couldn't Transcribe", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                chooseButton("Choose Another File…")
+            }
+        case .loading:
+            ProgressView("Preparing \(job.fileURL?.lastPathComponent ?? "audio")…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .transcribing, .done:
+            if job.phase == .done && !hasTranscript {
+                ContentUnavailableView {
+                    Label("No Speech Found", systemImage: "waveform.slash")
+                } description: {
+                    Text("The model didn't hear any words in this file. Try another model or file.")
+                } actions: {
+                    chooseButton("Choose Another File…")
+                }
+            } else {
+                segmentList
             }
         }
     }
 
-    // MARK: Parts
-
-    private var dropZone: some View {
-        VStack(spacing: 14) {
+    private var emptyState: some View {
+        VStack(spacing: 18) {
             Image(systemName: "waveform.badge.plus")
-                .font(.system(size: 44))
-                .foregroundStyle(isTargeted ? Color.accentColor : .secondary)
-            Text("Drop an audio file here")
-                .font(.title3.weight(.medium))
-            Text("MP3, M4A, WAV, AIFF · Model: \(controller.selectedModel?.name ?? "none")")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Button("Choose File…", action: chooseFile)
+                .font(.system(size: 56, weight: .light))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.tint)
+                .symbolEffect(.bounce, value: isTargeted)
+            VStack(spacing: 6) {
+                Text("Drop an Audio File")
+                    .font(.title2.weight(.semibold))
+                Text("Transcribe MP3, M4A, WAV or AIFF into text or SRT subtitles.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            if readyModels.isEmpty {
+                Button("Download a Model…", systemImage: "arrow.down.circle", action: openSettings)
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+            } else {
+                chooseButton("Choose File…")
+                    .keyboardShortcut("o")
+                modelPicker
+                    .fixedSize()
+                    .padding(.top, 4)
+            }
         }
+        .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(isTargeted ? Color.accentColor : .secondary.opacity(0.4),
-                              style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-                .background(isTargeted ? Color.accentColor.opacity(0.08) : .clear,
-                            in: RoundedRectangle(cornerRadius: 12))
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+                .padding(20)
         }
     }
 
-    private var progressHeader: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(job.fileURL?.lastPathComponent ?? "")
-                    .font(.headline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Button("Cancel") { job.cancel() }
+    private var segmentList: some View {
+        @Bindable var job = job
+        return ScrollViewReader { proxy in
+            List {
+                ForEach($job.segments) { $segment in
+                    SegmentRow(segment: $segment,
+                               isPlaying: player.playingID == segment.id,
+                               play: { play(segment) })
+                        .id(segment.id)
+                }
             }
-            if job.phase == .loading {
-                ProgressView().progressViewStyle(.linear)
-                Text("Loading audio and model…").font(.caption).foregroundStyle(.secondary)
+            .listStyle(.inset)
+            .alternatingRowBackgrounds()
+            .onChange(of: job.segments.count) {
+                guard job.isBusy, let last = job.segments.last else { return }
+                withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+            }
+        }
+    }
+
+    // MARK: Floating glass
+
+    private var statusBar: some View {
+        HStack(spacing: 12) {
+            if let notice {
+                Label(notice, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .transition(.blurReplace)
             } else {
-                ProgressView(value: job.progress)
-                Text("Transcribing · \(Int(job.progress * 100))% of \(Self.clock(job.duration))")
-                    .font(.caption).foregroundStyle(.secondary)
+                switch job.phase {
+                case .loading:
+                    ProgressView().controlSize(.small)
+                    Text("Loading audio and model…")
+                case .transcribing:
+                    ProgressView(value: job.progress)
+                        .frame(width: 160)
+                        .accessibilityLabel("Transcription progress")
+                    Text(job.progress, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                    if let remaining = job.remaining {
+                        Text("About \(Self.clock(remaining)) left")
+                            .foregroundStyle(.secondary)
+                    }
+                default:
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("\(job.segments.count) segments · \(Self.clock(job.duration))")
+                }
+            }
+            if job.isBusy {
+                Button("Stop", systemImage: "stop.fill") { job.cancel() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Stop transcribing and keep what's done")
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.bottom, 14)
+        .animation(.snappy, value: notice)
+    }
+
+    private var dropOverlay: some View {
+        Label("Drop to Transcribe", systemImage: "arrow.down.doc")
+            .font(.title3.weight(.semibold))
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
+            .glassEffect(.regular.tint(.accentColor.opacity(0.25)), in: .capsule)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.accentColor.opacity(0.06))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .padding(8)
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            if readyModels.isEmpty {
+                Button("Download a Model…", systemImage: "arrow.down.circle", action: openSettings)
+            } else {
+                modelPicker
+            }
+        }
+
+        if job.phase != .idle {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Menu {
+                    ForEach(TranscriptFormat.allCases) { option in
+                        Button("Copy as \(option.label)") { copy(option) }
+                    }
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                } primaryAction: {
+                    copy(format)
+                }
+                .help("Copy as \(format.label)")
+                .disabled(!hasTranscript)
+
+                Menu {
+                    ForEach(TranscriptFormat.allCases) { option in
+                        Button("Save as \(option.label)…") { save(option) }
+                    }
+                } label: {
+                    Label("Save", systemImage: "square.and.arrow.down")
+                } primaryAction: {
+                    save(format)
+                }
+                .help("Save as \(format.label)")
+                .disabled(!hasTranscript)
+            }
+
+            ToolbarSpacer(.fixed)
+
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Transcription", systemImage: "plus") {
+                    player.stop()
+                    job.reset()
+                }
+                .keyboardShortcut("n")
+                .help("Start over with another file")
             }
         }
     }
-
-    private var resultHeader: some View {
-        HStack {
-            Text(job.fileURL?.lastPathComponent ?? "")
-                .font(.headline)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Spacer()
-            Picker("Format", selection: $format) {
-                ForEach(TranscriptFormat.allCases) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Button("Copy", systemImage: "doc.on.doc", action: copy)
-            Button("Save…", systemImage: "square.and.arrow.down", action: save)
-            Button("New", systemImage: "plus") { job.reset() }
-        }
-    }
-
-    private var transcript: some View {
-        ScrollView {
-            Text(output.isEmpty ? " " : output)
-                .font(format == .srt ? .body.monospaced() : .body)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-        }
-        .background(.background, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator))
-    }
-
-    private var output: String { format.render(job.segments) }
 
     // MARK: Actions
 
-    private func chooseFile() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.audio]
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    private var isFailed: Bool {
+        if case .failed = job.phase { return true }
+        return false
+    }
+
+    private var subtitle: String {
+        let model = controller.fileModel?.name ?? "No model"
+        return job.duration > 0 ? "\(Self.clock(job.duration)) · \(model)" : model
+    }
+
+    private var modelPicker: some View {
+        Picker("Model", selection: fileModelSelection) {
+            ForEach(readyModels) { Text($0.name).tag($0.id) }
+        }
+        .pickerStyle(.menu)
+        .disabled(job.isBusy)
+        .help("Speech model for transcribing files. Dictation keeps its own model.")
+    }
+
+    private func chooseButton(_ title: String) -> some View {
+        Button(title, systemImage: "folder") { isImporting = true }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+    }
+
+    private func open(_ url: URL) {
+        player.stop()
         controller.transcribeFile(url)
     }
 
-    private func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(output, forType: .string)
+    private func play(_ segment: TranscriptSegment) {
+        guard let url = job.fileURL else { return }
+        player.toggle(segment, in: url)
     }
 
-    private func save() {
+    private func openSettings() {
+        openWindow(id: "settings")
+        NSApp.activate()
+    }
+
+    private func copy(_ option: TranscriptFormat) {
+        format = option
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(option.render(job.segments), forType: .string)
+        flash("Copied as \(option.label)")
+    }
+
+    private func save(_ option: TranscriptFormat) {
+        format = option
         let panel = NSSavePanel()
         let base = job.fileURL?.deletingPathExtension().lastPathComponent ?? "Transcript"
-        panel.nameFieldStringValue = "\(base).\(format.fileExtension)"
-        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
-        if let folder = job.fileURL?.deletingLastPathComponent() { panel.directoryURL = folder }
+        panel.nameFieldStringValue = "\(base).\(option.fileExtension)"
+        panel.allowedContentTypes = [UTType(filenameExtension: option.fileExtension) ?? .plainText]
+        panel.directoryURL = job.fileURL?.deletingLastPathComponent()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try output.write(to: url, atomically: true, encoding: .utf8)
+            try option.render(job.segments).write(to: url, atomically: true, encoding: .utf8)
+            flash("Saved \(url.lastPathComponent)")
         } catch {
             NSAlert(error: error).runModal()
+        }
+    }
+
+    private func flash(_ message: String) {
+        noticeTask?.cancel()
+        notice = message
+        noticeTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            notice = nil
         }
     }
 
@@ -153,9 +329,47 @@ struct FileTranscriptionView: View {
         return type.conforms(to: .audio) || type.conforms(to: .audiovisualContent)
     }
 
-    private static func clock(_ seconds: Double) -> String {
+    static func clock(_ seconds: Double) -> String {
         let s = Int(seconds.rounded())
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                          : String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// One subtitle line: play it, see when it is, fix its text.
+private struct SegmentRow: View {
+    @Binding var segment: TranscriptSegment
+    let isPlaying: Bool
+    let play: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Button(action: play) {
+                Image(systemName: isPlaying ? "stop.circle.fill" : "play.circle")
+                    .font(.title3)
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            }
+            .buttonStyle(.borderless)
+            .help(isPlaying ? "Stop" : "Play this segment")
+            .accessibilityLabel(isPlaying ? "Stop" : "Play segment \(segment.id + 1)")
+
+            Text("\(Self.time(segment.start)) – \(Self.time(segment.end))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 104, alignment: .leading)
+                .accessibilityLabel("From \(Self.time(segment.start)) to \(Self.time(segment.end))")
+
+            TextField("No speech", text: $segment.text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.body)
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// `m:ss.t`, compact enough for a column.
+    private static func time(_ seconds: Double) -> String {
+        let tenths = Int((seconds * 10).rounded())
+        return String(format: "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10)
     }
 }

@@ -33,6 +33,17 @@ final class DictationController {
         }
     }
 
+    /// Model for the Transcribe File window, chosen separately from the dictation model.
+    var fileModelID: String {
+        didSet { UserDefaults.standard.set(fileModelID, forKey: "fileModel") }
+    }
+
+    /// The file model if it's downloaded, otherwise the dictation model.
+    var fileModel: ASRModel? {
+        if let model = ASRModel.find(fileModelID), models.readyIDs.contains(model.id) { return model }
+        return selectedModel
+    }
+
     var shortcutHint: String { shortcut.display }
     var selectedModel: ASRModel? { ASRModel.find(selectedModelID) }
 
@@ -42,6 +53,8 @@ final class DictationController {
     private let hotkeys = HotkeyMonitor()
     private let recorder = AudioRecorder()
     private let transcriber = Transcriber()
+    /// Used only when files use a different model than dictation, so neither unloads the other's.
+    private let fileTranscriber = Transcriber()
     @ObservationIgnored private lazy var panel = OverlayPanel(controller: self)
     @ObservationIgnored private var liveTask: Task<Void, Never>?
     @ObservationIgnored private var hideTask: Task<Void, Never>?
@@ -54,6 +67,8 @@ final class DictationController {
             shortcut = .default
         }
         selectedModelID = UserDefaults.standard.string(forKey: "selectedModel") ?? ASRModel.all[0].id
+        fileModelID = UserDefaults.standard.string(forKey: "fileModel")
+            ?? UserDefaults.standard.string(forKey: "selectedModel") ?? ASRModel.all[0].id
 
         hotkeys.shortcut = shortcut
         hotkeys.onTrigger = { [weak self] in self?.toggle() }
@@ -64,13 +79,28 @@ final class DictationController {
         // llama.cpp's Metal backend asserts if the process exits with a model still loaded.
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.transcriber.unload() }
+            MainActor.assumeIsolated {
+                self?.transcriber.unload()
+                self?.fileTranscriber.unload()
+            }
         }
     }
 
     /// Transcribes an audio file with the selected model, for the Transcribe File window.
     func transcribeFile(_ url: URL) {
-        files.start(url, model: selectedModel, transcriber: transcriber)
+        let model = fileModel
+        if model?.id == selectedModelID {
+            fileTranscriber.unload()
+            files.start(url, model: model, transcriber: transcriber)
+        } else {
+            files.start(url, model: model, transcriber: fileTranscriber)
+        }
+    }
+
+    /// Frees the file-only model when the Transcribe File window closes.
+    func releaseFileModel() {
+        guard !files.isBusy else { return }
+        fileTranscriber.unload()
     }
 
     /// While the settings window records a new shortcut, the old one must not fire.

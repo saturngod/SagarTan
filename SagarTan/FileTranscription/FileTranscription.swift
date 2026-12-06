@@ -14,9 +14,12 @@ final class FileTranscription {
 
     private(set) var phase: Phase = .idle
     private(set) var fileURL: URL?
-    private(set) var segments: [TranscriptSegment] = []
+    /// Editable, so mistakes can be fixed before export.
+    var segments: [TranscriptSegment] = []
     private(set) var progress: Double = 0
     private(set) var duration: Double = 0
+    /// When transcription (not loading) began, for the time-remaining estimate.
+    private(set) var startedAt: Date?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     var isBusy: Bool { phase == .loading || phase == .transcribing }
@@ -27,6 +30,7 @@ final class FileTranscription {
         segments = []
         progress = 0
         duration = 0
+        startedAt = nil
         guard let model, model.isReady else {
             phase = .failed("Download a model in SagarTan Settings first.")
             return
@@ -46,6 +50,7 @@ final class FileTranscription {
                 let rate = AudioRecorder.sampleRate
                 duration = Double(samples.count) / rate
                 phase = .transcribing
+                startedAt = .now
                 for (index, range) in ranges.enumerated() {
                     try Task.checkCancellation()
                     let text = try await transcriber.transcribe(Array(samples[range]))
@@ -81,5 +86,13 @@ final class FileTranscription {
         segments = []
         progress = 0
         duration = 0
+        startedAt = nil
+    }
+
+    /// Seconds left, once there's enough progress to guess.
+    var remaining: Double? {
+        guard phase == .transcribing, let startedAt, progress > 0.05 else { return nil }
+        let elapsed = Date.now.timeIntervalSince(startedAt)
+        return elapsed / progress * (1 - progress)
     }
 }

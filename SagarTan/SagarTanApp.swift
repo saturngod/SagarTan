@@ -27,7 +27,7 @@ struct SagarTanApp: App {
         Window("Transcribe File", id: "transcribe-file") {
             FileTranscriptionView(controller: controller)
         }
-        .defaultSize(width: 620, height: 480)
+        .defaultSize(width: 720, height: 540)
         .defaultLaunchBehavior(.suppressed)
     }
 }
