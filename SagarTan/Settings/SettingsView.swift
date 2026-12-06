@@ -12,7 +12,7 @@ struct SettingsView: View {
                     ModelRow(model: model, controller: controller)
                 }
                 if ModelManager.findUV() == nil {
-                    Label("Models run with Python, set up by “uv”. Install it first: brew install uv",
+                    Label("Raj 1.7B still runs with Python, set up by “uv”. To use it, install uv: brew install uv",
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                         .font(.callout)

@@ -9,7 +9,7 @@ struct ASRModel: Identifiable, Hashable {
     /// Folder inside the repo the files live in ("" for the root).
     let subfolder: String
     let files: [String]
-    /// Which backend in sagartan_helper.py runs it.
+    /// "native-conformer" runs in-process; anything else is a backend in sagartan_helper.py.
     let backend: String
     /// pip packages the backend needs.
     let packages: [String]
@@ -19,19 +19,18 @@ struct ASRModel: Identifiable, Hashable {
         ASRModel(
             id: "myanmar_asr",
             name: "Myanmar ASR (Conformer)",
-            summary: "Small and fast Burmese-only model. Good for live preview.",
+            summary: "Small and fast Burmese-only model. Runs natively, nothing else to install.",
             repo: "freococo/myanmar_asr",
             subfolder: "",
-            files: ["model.safetensors", "model.py", "config.json", "vocab.json",
-                    "cmvn.json", "preprocessor_config.json"],
-            backend: "conformer",
-            packages: ["numpy", "torch", "torchaudio", "safetensors"],
+            files: ConformerCTC.files,
+            backend: "native-conformer",
+            packages: [],
             approxSize: "95 MB"
         ),
         ASRModel(
             id: "raj-1.7b",
             name: "Raj 1.7B (Qwen3-ASR, MLX)",
-            summary: "Larger Burmese + English model. More accurate, slower. Apple Silicon only.",
+            summary: "Larger Burmese + English model. More accurate, slower. Apple Silicon only; needs Python (uv) for now.",
             repo: "aungzaythant/Raj-1.7B",
             subfolder: "mlx",
             files: ["added_tokens.json", "chat_template.json", "config.json", "generation_config.json",
@@ -54,6 +53,8 @@ struct ASRModel: Identifiable, Hashable {
 
     /// Written once every file is downloaded and the Python packages are installed.
     var readyMarker: URL { localDirectory.appendingPathComponent(".ready") }
+
+    var isNative: Bool { backend.hasPrefix("native") }
 
     var isReady: Bool { FileManager.default.fileExists(atPath: readyMarker.path) }
 }

@@ -35,7 +35,7 @@ final class ModelManager {
         tasks[model.id] = Task {
             do {
                 try await download(model)
-                try await installPackages(for: model)
+                if !model.packages.isEmpty { try await installPackages(for: model) }
                 FileManager.default.createFile(atPath: model.readyMarker.path, contents: Data())
                 phases[model.id] = .idle
             } catch is CancellationError {

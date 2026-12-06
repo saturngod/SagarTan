@@ -24,10 +24,24 @@ final class Transcriber {
     private var nextID = 0
     private var pending: [Int: CheckedContinuation<[String: Any], Error>] = [:]
     private var loadedModelID: String?
+    /// The in-process engine, when the current model runs natively.
+    private var native: ConformerCTC?
+    private var nativeModelID: String?
 
-    /// Starts the helper if needed and loads the model. Safe to call repeatedly.
+    /// Loads the model (and starts the Python helper if the model needs it). Safe to call repeatedly.
     func prepare(_ model: ASRModel) async throws {
-        guard model.isReady, FileManager.default.fileExists(atPath: AppPaths.python.path) else {
+        guard model.isReady else { throw TranscriberError.notInstalled }
+        if model.isNative {
+            if nativeModelID != model.id {
+                let dir = model.localDirectory
+                native = try await Task.detached { try ConformerCTC(directory: dir) }.value
+                nativeModelID = model.id
+            }
+            return
+        }
+        native = nil
+        nativeModelID = nil
+        guard FileManager.default.fileExists(atPath: AppPaths.python.path) else {
             throw TranscriberError.notInstalled
         }
         if process?.isRunning != true { try start() }
@@ -38,6 +52,9 @@ final class Transcriber {
 
     /// Transcribes 16 kHz mono float samples.
     func transcribe(_ samples: [Float]) async throws -> String {
+        if let native {
+            return await Task.detached(priority: .userInitiated) { native.transcribe(samples) }.value
+        }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("sagartan-\(UUID().uuidString).f32")
         let data = samples.withUnsafeBufferPointer { Data(buffer: $0) }
@@ -48,6 +65,8 @@ final class Transcriber {
     }
 
     func stop() {
+        native = nil
+        nativeModelID = nil
         process?.terminate()
         process = nil
         loadedModelID = nil
