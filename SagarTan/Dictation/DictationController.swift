@@ -59,6 +59,12 @@ final class DictationController {
         hotkeys.onEscape = { [weak self] in self?.cancel() }
         hotkeys.start()
         preload()
+
+        // llama.cpp's Metal backend asserts if the process exits with a model still loaded.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.transcriber.unload() }
+        }
     }
 
     /// While the settings window records a new shortcut, the old one must not fire.

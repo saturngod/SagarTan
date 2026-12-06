@@ -3,7 +3,7 @@ import Foundation
 
 /// Native port of freococo/myanmar_asr: a 12-layer Conformer encoder with a CTC head,
 /// run on the CPU with Accelerate. Loads the original model.safetensors, vocab.json and cmvn.json.
-nonisolated final class ConformerCTC: @unchecked Sendable {
+nonisolated final class ConformerCTC: SpeechEngine, @unchecked Sendable {
     static let files = ["model.safetensors", "vocab.json", "cmvn.json"]
 
     private let mel = MelSpectrogram()

@@ -10,6 +10,9 @@ struct ASRModel: Identifiable, Hashable {
     let subfolder: String
     let files: [String]
     let approxSize: String
+    let kind: Kind
+
+    nonisolated enum Kind: Hashable, Sendable { case conformer, raj }
 
     static let all: [ASRModel] = [
         ASRModel(
@@ -19,7 +22,18 @@ struct ASRModel: Identifiable, Hashable {
             repo: "freococo/myanmar_asr",
             subfolder: "",
             files: ConformerCTC.files,
-            approxSize: "95 MB"
+            approxSize: "95 MB",
+            kind: .conformer
+        ),
+        ASRModel(
+            id: "raj-1.7b-gguf",
+            name: "Raj 1.7B (Qwen3-ASR)",
+            summary: "Larger Burmese + English model with word spacing. More accurate, slower; best on Apple Silicon.",
+            repo: "aungzaythant/Raj-1.7B",
+            subfolder: "gguf",
+            files: RajEngine.files,
+            approxSize: "2.2 GB",
+            kind: .raj
         ),
     ]
 
@@ -34,6 +48,14 @@ struct ASRModel: Identifiable, Hashable {
 
     /// Written once every file is downloaded.
     var readyMarker: URL { localDirectory.appendingPathComponent(".ready") }
+
+    /// Loads the model. Slow; call it off the main thread.
+    nonisolated static func makeEngine(_ kind: Kind, directory: URL) throws -> SpeechEngine {
+        switch kind {
+        case .conformer: try ConformerCTC(directory: directory)
+        case .raj: try RajEngine(directory: directory)
+        }
+    }
 
     var isReady: Bool { FileManager.default.fileExists(atPath: readyMarker.path) }
 }

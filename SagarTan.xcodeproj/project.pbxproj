@@ -6,6 +6,10 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		65A1B0012F00000000000001 /* LlamaCpp in Frameworks */ = {isa = PBXBuildFile; productRef = 65A1B0022F00000000000002 /* LlamaCpp */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		6593809430C5CB5A0089F9E2 /* SagarTan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SagarTan.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -22,6 +26,7 @@
 		6593809130C5CB5A0089F9E2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				65A1B0012F00000000000001 /* LlamaCpp in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -60,6 +65,9 @@
 				6593809630C5CB5A0089F9E2 /* SagarTan */,
 			);
 			name = SagarTan;
+			packageProductDependencies = (
+				65A1B0022F00000000000002 /* LlamaCpp */,
+			);
 			productName = SagarTan;
 			productReference = 6593809430C5CB5A0089F9E2 /* SagarTan.app */;
 			productType = "com.apple.product-type.application";
@@ -88,6 +96,9 @@
 			);
 			mainGroup = 6593808B30C5CB5A0089F9E2;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				65A1B0032F00000000000003 /* XCLocalSwiftPackageReference "Packages/LlamaCpp" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6593809530C5CB5A0089F9E2 /* Products */;
 			projectDirPath = "";
@@ -242,7 +253,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
-				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -322,6 +333,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		65A1B0032F00000000000003 /* XCLocalSwiftPackageReference "Packages/LlamaCpp" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LlamaCpp;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		65A1B0022F00000000000002 /* LlamaCpp */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LlamaCpp;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 6593808C30C5CB5A0089F9E2 /* Project object */;
 	validationLevel = 1;
