@@ -14,12 +14,25 @@ struct FileTranscriptionView: View {
     @State private var player = SegmentPlayer()
     @State private var notice: String?
     @State private var noticeTask: Task<Void, Never>?
+    /// Set when the model changes under a finished transcript, to offer running it again.
+    @State private var rerunModel: ASRModel?
 
     private var job: FileTranscription { controller.files }
     private var readyModels: [ASRModel] { ASRModel.all.filter { controller.models.readyIDs.contains($0.id) } }
     /// Picker binding that shows the effective model even if the saved one was deleted.
+    /// Changing it under an existing transcript asks whether to transcribe the file again.
     private var fileModelSelection: Binding<String> {
-        Binding(get: { controller.fileModel?.id ?? "" }, set: { controller.fileModelID = $0 })
+        Binding(get: { controller.fileModel?.id ?? "" }, set: { id in
+            guard id != controller.fileModel?.id else { return }
+            controller.fileModelID = id
+            if canRerun, let model = controller.fileModel { rerunModel = model }
+        })
+    }
+
+    /// A file is open, idle, and was last transcribed with a different model than the picker shows.
+    private var canRerun: Bool {
+        guard job.fileURL != nil, !job.isBusy, job.phase != .idle else { return false }
+        return job.model?.id != controller.fileModel?.id
     }
 
     private var hasTranscript: Bool { job.segments.contains { !$0.text.isEmpty } }
@@ -44,6 +57,15 @@ struct FileTranscriptionView: View {
                 if case .success(let url) = result { open(url) }
             }
             .onDisappear { player.stop() }
+            .confirmationDialog(rerunTitle, isPresented: rerunPresented, titleVisibility: .visible) {
+                Button("Transcribe Again", action: rerun)
+                    .keyboardShortcut(.defaultAction)
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text(hasTranscript
+                     ? "This replaces the current transcript, including any edits you made."
+                     : "The file will be transcribed from the start.")
+            }
     }
 
     // MARK: Content
@@ -231,6 +253,14 @@ struct FileTranscriptionView: View {
                 .disabled(!hasTranscript)
             }
 
+            if canRerun, let model = controller.fileModel {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Transcribe Again", systemImage: "arrow.clockwise", action: rerun)
+                        .keyboardShortcut("r")
+                        .help("Transcribe this file again with \(model.name)")
+                }
+            }
+
             ToolbarSpacer(.fixed)
 
             ToolbarItem(placement: .primaryAction) {
@@ -251,8 +281,23 @@ struct FileTranscriptionView: View {
         return false
     }
 
+    private var rerunTitle: String {
+        "Transcribe again with \(rerunModel?.name ?? "this model")?"
+    }
+
+    private var rerunPresented: Binding<Bool> {
+        Binding(get: { rerunModel != nil }, set: { if !$0 { rerunModel = nil } })
+    }
+
+    private func rerun() {
+        rerunModel = nil
+        guard let url = job.fileURL else { return }
+        open(url)
+    }
+
+    /// Names the model that made the transcript on screen, not just the picker's choice.
     private var subtitle: String {
-        let model = controller.fileModel?.name ?? "No model"
+        let model = (job.model ?? controller.fileModel)?.name ?? "No model"
         return job.duration > 0 ? "\(Self.clock(job.duration)) · \(model)" : model
     }
 

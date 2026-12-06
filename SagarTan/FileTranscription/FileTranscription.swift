@@ -14,6 +14,8 @@ final class FileTranscription {
 
     private(set) var phase: Phase = .idle
     private(set) var fileURL: URL?
+    /// The model that produced `segments`, which can differ from the picker after a change.
+    private(set) var model: ASRModel?
     /// Editable, so mistakes can be fixed before export.
     var segments: [TranscriptSegment] = []
     private(set) var progress: Double = 0
@@ -27,6 +29,7 @@ final class FileTranscription {
     func start(_ url: URL, model: ASRModel?, transcriber: Transcriber) {
         task?.cancel()
         fileURL = url
+        self.model = model
         segments = []
         progress = 0
         duration = 0
@@ -83,6 +86,7 @@ final class FileTranscription {
         task = nil
         phase = .idle
         fileURL = nil
+        model = nil
         segments = []
         progress = 0
         duration = 0
