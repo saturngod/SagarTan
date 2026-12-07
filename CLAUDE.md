@@ -43,6 +43,8 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
   (`agy`, run as a child process, prompt on stdin as stream-json, agent file in a temp work dir).
   `AgyCLI` (process, stream decoding), `Antigravity` (settings, state); pane in `Settings/AntigravityPane.swift`.
   Runs once per dictation at insert, never on live partials; skipped while offline (`NWPathMonitor`, `shouldCorrect`); on any failure the raw transcript is inserted.
+  Files: the Transcribe File toolbar's Fix Text button (manual only, independent of `isEnabled`) sends segments in batches of 20
+  as `[n] text` lines (`AgyCLI.correctLines`/`parseLines`); a reply missing a line fails the batch; Restore Original Text undoes it.
 - `Packages/LlamaCpp/` — local SwiftPM package with the official ggml-org llama.cpp xcframework as a
   binary target (pinned tag + checksum). Update via new URL + `swift package compute-checksum`.
 

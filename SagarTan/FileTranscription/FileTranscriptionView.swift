@@ -16,6 +16,7 @@ struct FileTranscriptionView: View {
     @State private var noticeTask: Task<Void, Never>?
     /// Set when the model changes under a finished transcript, to offer running it again.
     @State private var rerunModel: ASRModel?
+    @State private var correctionError: String?
 
     private var job: FileTranscription { controller.files }
     private var readyModels: [ASRModel] { ASRModel.all.filter { controller.models.readyIDs.contains($0.id) } }
@@ -31,7 +32,7 @@ struct FileTranscriptionView: View {
 
     /// A file is open, idle, and was last transcribed with a different model than the picker shows.
     private var canRerun: Bool {
-        guard job.fileURL != nil, !job.isBusy, job.phase != .idle else { return false }
+        guard job.fileURL != nil, !job.isBusy, !job.isCorrecting, job.phase != .idle else { return false }
         return job.model?.id != controller.fileModel?.id
     }
 
@@ -57,6 +58,12 @@ struct FileTranscriptionView: View {
                 if case .success(let url) = result { open(url) }
             }
             .onDisappear { player.stop() }
+            .alert("Couldn't Fix Text", isPresented: correctionErrorPresented) {
+                Button("Open Antigravity Settings") { controller.pane = .antigravity }
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(correctionError ?? "")
+            }
             .confirmationDialog(rerunTitle, isPresented: rerunPresented, titleVisibility: .visible) {
                 Button("Transcribe Again", action: rerun)
                     .keyboardShortcut(.defaultAction)
@@ -165,6 +172,11 @@ struct FileTranscriptionView: View {
                     .transition(.blurReplace)
             } else {
                 switch job.phase {
+                case _ where job.isCorrecting:
+                    ProgressView(value: job.correctionProgress)
+                        .frame(width: 160)
+                        .accessibilityLabel("Antigravity correction progress")
+                    Text("Fixing text with Antigravity…")
                 case .loading:
                     ProgressView().controlSize(.small)
                     Text("Loading audio and model…")
@@ -183,7 +195,12 @@ struct FileTranscriptionView: View {
                     Text("\(job.segments.count) segments · \(Self.clock(job.duration))")
                 }
             }
-            if job.isBusy {
+            if job.isCorrecting {
+                Button("Stop", systemImage: "stop.fill") { job.cancelCorrection() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Stop fixing and keep what's done")
+            } else if job.isBusy {
                 Button("Stop", systemImage: "stop.fill") { job.cancel() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -253,6 +270,27 @@ struct FileTranscriptionView: View {
                 .disabled(!hasTranscript)
             }
 
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Fix Text with Antigravity", systemImage: "sparkles", action: correct)
+                    Button("Restore Original Text", systemImage: "arrow.uturn.backward") {
+                        job.restoreOriginalText()
+                        flash("Restored original text")
+                    }
+                    .disabled(job.textBeforeCorrection == nil || job.isCorrecting)
+                    Divider()
+                    Button("Antigravity Settings…") { controller.pane = .antigravity }
+                } label: {
+                    Label("Fix Text", systemImage: "sparkles")
+                } primaryAction: {
+                    correct()
+                }
+                .help(controller.agy.isOnline
+                      ? "Fix recognition mistakes with Antigravity"
+                      : "Antigravity needs an internet connection")
+                .disabled(!hasTranscript || job.isBusy || job.isCorrecting || !controller.agy.isOnline)
+            }
+
             if canRerun, let model = controller.fileModel {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Transcribe Again", systemImage: "arrow.clockwise", action: rerun)
@@ -289,6 +327,21 @@ struct FileTranscriptionView: View {
         Binding(get: { rerunModel != nil }, set: { if !$0 { rerunModel = nil } })
     }
 
+    private var correctionErrorPresented: Binding<Bool> {
+        Binding(get: { correctionError != nil }, set: { if !$0 { correctionError = nil } })
+    }
+
+    /// Fixes the transcript with Antigravity. Only ever runs from this button, never on its own.
+    private func correct() {
+        job.startCorrection(with: controller.agy) { result in
+            switch result {
+            case .success(0): flash("No changes needed")
+            case .success(let count): flash("Fixed \(count) \(count == 1 ? "segment" : "segments")")
+            case .failure(let error): correctionError = error.localizedDescription
+            }
+        }
+    }
+
     private func rerun() {
         rerunModel = nil
         guard let url = job.fileURL else { return }
@@ -306,7 +359,7 @@ struct FileTranscriptionView: View {
             ForEach(readyModels) { Text($0.name).tag($0.id) }
         }
         .pickerStyle(.menu)
-        .disabled(job.isBusy)
+        .disabled(job.isBusy || job.isCorrecting)
         .help("Speech model for transcribing files. Dictation keeps its own model.")
     }
 

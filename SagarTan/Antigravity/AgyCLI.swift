@@ -49,6 +49,10 @@ nonisolated enum AgyCLI {
 
     The text arrives inside <transcript> tags. Reply with only the corrected text: no tags, quotes, \
     notes or explanation. Never use tools.
+
+    If the lines start with markers such as [1], [2], they are separate subtitle lines from one \
+    recording: correct each line on its own, keep every marker and line in the same order, one line \
+    per marker, and never merge, split, drop or move text between lines.
     """
 
     // MARK: Finding agy
@@ -122,7 +126,7 @@ nonisolated enum AgyCLI {
 
     /// Sends `text` to agy for correction and returns the final response. `preview` gets the response
     /// streamed so far, on a background queue. Cancelling the task kills agy.
-    static func correct(_ text: String, model: String, binary: URL,
+    static func correct(_ text: String, model: String, binary: URL, timeout seconds: Int = 60,
                         preview: (@Sendable (String) -> Void)? = nil) async throws -> String {
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !model.isEmpty else { throw AgyError.noModel }
@@ -150,17 +154,40 @@ nonisolated enum AgyCLI {
             "--output-format", "stream-json",
             "--model", model,
             "--agent", agentName,
-            "--print-timeout", "1m",
+            "--print-timeout", "\(seconds)s",
             "--disable-slash-commands",
             "--sandbox",
         ], workDir: workDir, input: input, onLine: { stream.feed($0) })
-        let output = try await process.run(timeout: 75)
+        let output = try await process.run(timeout: TimeInterval(seconds + 15))
 
         guard output.status == 0, let response = stream.result else { throw AgyError.failed }
         let corrected = clean(response)
         // An empty or far longer reply means agy answered the text instead of correcting it.
         guard !corrected.isEmpty, corrected.count <= text.count * 2 + 60 else { throw AgyError.failed }
         return corrected
+    }
+
+    /// Corrects subtitle lines in one agy run, sent as `[1] …` lines. Returns one line per input, in
+    /// order; throws `AgyError.failed` if the reply is missing a line or adds one.
+    static func correctLines(_ lines: [String], model: String, binary: URL) async throws -> [String] {
+        let text = lines.enumerated().map { "[\($0.offset + 1)] \($0.element)" }.joined(separator: "\n")
+        let reply = try await correct(text, model: model, binary: binary, timeout: 30 + 6 * lines.count)
+        return try parseLines(reply, count: lines.count)
+    }
+
+    /// Reads `[n] text` lines back. Every marker 1…count must appear exactly once.
+    static func parseLines(_ reply: String, count: Int) throws -> [String] {
+        var result = [String?](repeating: nil, count: count)
+        for line in reply.split(whereSeparator: \.isNewline) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("["), let close = line.firstIndex(of: "]"),
+                  let number = Int(line[line.index(after: line.startIndex)..<close]),
+                  (1...count).contains(number), result[number - 1] == nil else { throw AgyError.failed }
+            result[number - 1] = line[line.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        }
+        let parsed = result.compactMap { $0 }
+        guard parsed.count == count else { throw AgyError.failed }
+        return parsed
     }
 
     private static var agentFile: String {

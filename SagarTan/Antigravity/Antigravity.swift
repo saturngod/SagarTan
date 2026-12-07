@@ -104,4 +104,13 @@ final class Antigravity {
             Task { @MainActor in preview(partial) }
         }
     }
+
+    /// Corrects subtitle lines (one agy run per call). Loads the model list first if no model is chosen.
+    func correctLines(_ lines: [String]) async throws -> [String] {
+        if modelID.trimmingCharacters(in: .whitespaces).isEmpty { await refresh() }
+        guard let binary = await Task.detached(operation: { AgyCLI.locate() }).value else {
+            throw AgyError.notInstalled
+        }
+        return try await AgyCLI.correctLines(lines, model: modelID, binary: binary)
+    }
 }
