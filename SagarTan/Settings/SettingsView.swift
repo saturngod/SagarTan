@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Where the main window's sidebar points.
 enum AppPane: String, CaseIterable, Identifiable {
-    case transcribe, general, models, permissions
+    case transcribe, general, models, antigravity, permissions
 
-    static let settings: [AppPane] = [.general, .models, .permissions]
+    static let settings: [AppPane] = [.general, .models, .antigravity, .permissions]
 
     var id: Self { self }
     var title: String {
@@ -13,6 +13,7 @@ enum AppPane: String, CaseIterable, Identifiable {
         case .transcribe: "Transcribe File"
         case .general: "General"
         case .models: "Models"
+        case .antigravity: "Antigravity"
         case .permissions: "Permissions"
         }
     }
@@ -21,6 +22,7 @@ enum AppPane: String, CaseIterable, Identifiable {
         case .transcribe: "waveform.badge.plus"
         case .general: "gearshape"
         case .models: "waveform"
+        case .antigravity: "sparkles"
         case .permissions: "lock.shield"
         }
     }
@@ -53,6 +55,7 @@ struct MainWindowView: View {
                 case .transcribe: FileTranscriptionView(controller: controller)
                 case .general: GeneralPane(controller: controller)
                 case .models: ModelsPane(controller: controller)
+                case .antigravity: AntigravityPane(agy: controller.agy)
                 case .permissions: PermissionsPane(status: permissions, comeBack: bringToFront)
                 }
             }

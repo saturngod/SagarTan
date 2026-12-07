@@ -10,6 +10,8 @@ final class DictationController {
         case loading
         case listening
         case finishing
+        /// Antigravity is fixing the transcript before it is inserted.
+        case correcting
         case error(String)
     }
 
@@ -50,6 +52,8 @@ final class DictationController {
     let models = ModelManager()
     let microphones = AudioDevices()
     let files = FileTranscription()
+    /// Optional correction of dictated text with the Antigravity CLI before it is inserted.
+    let agy = Antigravity()
     /// The main window's selected pane, so the menu can open it where it's needed.
     var pane: AppPane?
     private let hotkeys = HotkeyMonitor()
@@ -120,7 +124,7 @@ final class DictationController {
         switch state {
         case .idle, .error: start()
         case .listening, .loading: finish()
-        case .finishing: break
+        case .finishing, .correcting: break
         }
     }
 
@@ -193,15 +197,36 @@ final class DictationController {
             await previous?.value // let an in-flight partial finish; the helper runs one job at a time
             guard state == .finishing else { return }
             do {
-                let text = try await transcriber.transcribe(audio)
+                var text = try await transcriber.transcribe(audio)
                 guard state == .finishing else { return }
+                var correctionProblem: String?
+                if agy.shouldCorrect, !text.isEmpty { // offline: insert as transcribed, without calling agy
+                    state = .correcting
+                    liveText = ""
+                    do {
+                        text = try await agy.correct(text) { [weak self] partial in
+                            guard let self, state == .correcting else { return }
+                            liveText = partial
+                        }
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        // Never lose the dictation: insert it as transcribed and say why.
+                        correctionProblem = error.localizedDescription
+                    }
+                    guard state == .correcting else { return }
+                }
                 hide()
                 try? await Task.sleep(for: .milliseconds(120))
                 if TextInserter.insert(text) == .copiedOnly {
                     TextInserter.requestAccessibility()
                     showError("Copied — press ⌘V to paste. Allow SagarTan in Accessibility to insert automatically.",
                               for: .seconds(6))
+                } else if let correctionProblem {
+                    showError("Inserted without correction. \(correctionProblem)", for: .seconds(6))
                 }
+            } catch is CancellationError {
+                return
             } catch {
                 showError(error.localizedDescription)
             }

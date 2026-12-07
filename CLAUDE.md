@@ -39,6 +39,10 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
 - `SagarTan/FileTranscription/` — audio or video file (MP4/MOV/M4V) → 16 kHz via AVAssetReader (`AudioFileLoader`), pause-based `SpeechSegmenter`
   (≤15 s), `FileTranscription` job, Text/SRT export, `SegmentPlayer` (play one segment back via AVPlayer). Files have their own model (`fileModelID`), loaded in a
   second `Transcriber` only when it differs from the dictation model.
+- `SagarTan/Antigravity/` — optional correction of the final dictation through the user's Antigravity CLI
+  (`agy`, run as a child process, prompt on stdin as stream-json, agent file in a temp work dir).
+  `AgyCLI` (process, stream decoding), `Antigravity` (settings, state); pane in `Settings/AntigravityPane.swift`.
+  Runs once per dictation at insert, never on live partials; skipped while offline (`NWPathMonitor`, `shouldCorrect`); on any failure the raw transcript is inserted.
 - `Packages/LlamaCpp/` — local SwiftPM package with the official ggml-org llama.cpp xcframework as a
   binary target (pinned tag + checksum). Update via new URL + `swift package compute-checksum`.
 

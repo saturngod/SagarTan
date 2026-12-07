@@ -77,6 +77,7 @@ struct OverlayView: View {
         case let .error(msg): msg
         case .loading: "Loading model…"
         case .finishing where controller.liveText.isEmpty: "Transcribing…"
+        case .correcting where controller.liveText.isEmpty: "Correcting with Antigravity…"
         default: controller.liveText.isEmpty ? "Listening…" : controller.liveText
         }
     }
@@ -87,6 +88,11 @@ struct OverlayView: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
         case .loading, .finishing:
             ProgressView().controlSize(.small).tint(.white)
+        case .correcting:
+            Image(systemName: "sparkles")
+                .font(.system(size: 18))
+                .foregroundStyle(.white)
+                .symbolEffect(.pulse)
         default:
             Waveform(level: controller.level)
         }
