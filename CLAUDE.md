@@ -79,7 +79,8 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
     of Use; HF repo saturngod/gemma-3-270m-burmese-fix-GGUF, MLX copy in ...-mlx; training code lives outside this repo) on llama.cpp. Prompt is one user turn with only
     the heard text, as trained. Works offline (`shouldCorrect` checks the download). Dictation only (`.subtitle` mode unused for now). `looksLikeFix` = the training evaluation's `safe`: every Burmese syllable
     (`pieces`, same syllable split as the training data) and other word of the reply was heard, no more often, except English names whose Burmese
-    spelling was heard (`loanAllowance`, keep in step with the training data's `LOANWORDS`); `.subtitle` may only gain punctuation. Rejects ~4% (repeated
+    spelling was heard, with or without spaces (`loanAllowance`, generated from the training data's `LOANWORDS` by
+    `Gemma/export_loanwords.py <path to GemmaText.swift>`: rerun it after every retrain); `.subtitle` may only gain punctuation. Rejects ~4% (repeated
     list items, loops); then the raw transcript is pasted.
     Downloaded via `ASRModel.gemmaText` (`Kind.gemmaText`, not in `ASRModel.all`; `downloadable` = all + Gemma; `isSpeech`), shown in
     its own Models section; loaded on first use, freed by `unloadGemma()` on quit and on delete. ~0.1 s per dictation.
