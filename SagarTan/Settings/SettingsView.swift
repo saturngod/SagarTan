@@ -83,6 +83,7 @@ struct MainWindowView: View {
             // A menu-bar app's window has no Dock icon, so it gets lost behind System Settings or a
             // permission prompt. Act as a regular app (Dock, ⌘-Tab) while the window is open.
             NSApp.setActivationPolicy(.regular)
+            AppDelegate.showMain = bringToFront
         }
         .onDisappear {
             controller.releaseFileModel()

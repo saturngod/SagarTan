@@ -7,7 +7,7 @@ import llama
 
 /// Fixes dictated text on this Mac with a fine-tuned Gemma 3 270M, the offline alternative to agy and
 /// Gemini: it applies the speaker's corrections, drops fillers, stutters and "delete that", writes
-/// lists, and adds punctuation. A reply that adds anything that wasn't heard is discarded.
+/// lists, and adds punctuation. A reply that adds anything that wasn't heard, or loses English words, is discarded.
 nonisolated final class GemmaText: @unchecked Sendable {
     static let modelFile = "gemma-3-270m-burmese-fix-Q8_0.gguf"
 
@@ -160,7 +160,8 @@ nonisolated final class GemmaText: @unchecked Sendable {
     // MARK: Checking the reply
 
     /// A fix may delete and move what was heard and add punctuation, list numbers and line breaks,
-    /// never add anything: every Burmese syllable and other word of the reply must have been heard,
+    /// never add anything, nor drop an English word unless the speaker took something back (the model
+    /// otherwise loses some: "breakfast tomorrow or maybe dinner" → "dinner tomorrow"): every Burmese syllable and other word of the reply must have been heard,
     /// no more often than heard. The one exception is an English name the training data turns a
     /// heard Burmese spelling into (ကေဘီဇက်ပေး → KBZPay). Tested on 300 unseen sentences, this
     /// rejected the two replies with an invented word and passed every other one. Subtitle lines
@@ -180,9 +181,35 @@ nonisolated final class GemmaText: @unchecked Sendable {
                     spellings.contains { unspaced.contains($0.filter { !$0.isWhitespace }) } ? part : 0 } ?? 0)
                 extra[name] = part > allowed ? part - allowed : nil
             }
-            return extra.isEmpty
+            return extra.isEmpty && (retracts(input, heard: heard) || droppedWords(heard: heard, said: said).isEmpty)
         }
     }
+
+    /// English words and numbers that were heard but are missing from the reply. Fillers don't count,
+    /// nor does a stutter, whose word is still there once.
+    static func droppedWords(heard: [String: Int], said: [String: Int]) -> [String] {
+        heard.keys.filter { word in
+            said[word] == nil && !fillers.contains(word) && word.contains { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        }
+    }
+
+    /// Whether the speaker takes something back ("10 PM, sorry, 9 PM"), so words may go.
+    static func retracts(_ input: String, heard: [String: Int]) -> Bool {
+        if englishCues.contains(where: { heard[$0] != nil }) { return true }
+        let unspaced = input.filter { !$0.isWhitespace }
+        return burmeseCues.contains { unspaced.contains($0) }
+    }
+
+    private static let fillers: Set<String> = ["um", "uh", "er", "uhm", "hmm"]
+    /// The cues in the training data (Gemma/burmese.py): INLINE_CUES, TAIL_CUES, SCRATCH_CUES and the English
+    /// ones, without spaces and leaving out any that contain a shorter one. Update them after a retrain.
+    private static let englishCues = ["no", "nono", "sorry", "mean", "actually", "wait", "scratch", "delete", "never", "forget"]
+    private static let burmeseCues = [
+        "ခဏ", "အဲလေ", "နေဦး", "ဟိုလေ", "တကယ်က", "နေပါဦး", "ဆောရီး", "အမှန်က", "မှန်တာက", "မှားပြီ", "မှားတယ်",
+        "တကယ်တော့", "မှားလို့", "မဟုတ်ဘူး", "ဆိုလိုတာက", "အမှန်တော့", "ဟုတ်ပေါင်", "ပြန်ပြင်", "မဟုတ်သေးဘူး", "မှားသွား",
+        "ပြန်ပြော", "ပြင်ပြော", "ပြင်မယ်", "ပြင်လိုက်မယ်", "မှားပြောမိ", "လို့ပြောမိတယ်", "မရေးနဲ့", "မရေးတော့နဲ့", "ဖျက်",
+        "မထည့်နဲ့", "မယူနဲ့", "မယူတော့နဲ့",
+    ]
 
     /// English names (lowercased, word by word) and the Burmese spellings they may stand for, from
     /// the training data's `LOANWORDS`, written by Gemma/export_loanwords.py (run it after changing them).

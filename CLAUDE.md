@@ -20,6 +20,11 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
 - `SagarTan/ASR/` — speech engines, all conforming to `SpeechEngine` (`transcribe([Float]) throws -> String`,
   16 kHz mono, blocking; call off the main thread).
   - `ConformerCTC` + `MelSpectrogram` + `SafeTensors`: freococo/myanmar_asr (24M Conformer, greedy CTC).
+  - `TinyEngine` (+ `TinyFbank`/`TinyEncoder`, `TinyDecoder`, `TZFFile`): TelegramMessenger/TinyASR's Burmese pack (`my.tzf.gz`,
+    int4/int8 weights expanded to Float32 at load): Zapformer encoder, TDT transducer (token + duration), beam 4. Pieces ≤20 s, cut
+    at quiet spots, finished ones cached. Token 12 is `<eou>` although the vocabulary shows `"`. **GPL-3.0** code and weights.
+    Parity: build dkaraush/tinyasr with cargo and compare with `TINYASR_KERNEL=f32` (and integer weights read as float); its
+    default int8 kernels round activations, so a few tokens differ from the port.
   - `RajEngine`: aungzaythant/Raj-0.6B or Raj-1.7B GGUF + mmproj (`RajEngine.Variant` `.small`/`.large`,
     `Kind.raj(variant)`) via llama.cpp/libmtmd. Prompt is
     `<|im_start|>user\n<__media__><|im_end|>\n<|im_start|>assistant\n`; output is `language …<asr_text>TEXT`.
@@ -66,6 +71,7 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
     Fix Text, Meeting Notes and Summary, and dictation cleanup when `cleaner == .online`. Gemma is not a provider.
   - `cleaner` (`.gemma`/`.online`, key `dictationCleaner`; old `aiProvider == "gemma"` migrates to `.gemma`) + `isEnabled`: dictation
     cleanup, Settings pane "Dictation Cleanup" (`AppPane.cleanup`, `CleanupPane.swift`). `cleanerName` labels the overlay.
+    Off by default, and the pane warns it is for Burmese only: mixed Burmese-English speech comes out badly. Keep both.
   - agy: the user's Antigravity CLI (`agy`, run as a child process, prompt on stdin as stream-json, agent file in a temp work dir).
   - Gemini: `GeminiAPI` calls `streamGenerateContent?alt=sse` with the user's own key (`x-goog-api-key` header), same
     prompts as agy (`AgyCLI.systemPrompt`, `AgyDocument.systemPrompt(language:)`), least thinking for dictation (`quickThinking`).
@@ -80,7 +86,8 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
     the heard text, as trained. Works offline (`shouldCorrect` checks the download). Dictation only (`.subtitle` mode unused for now). `looksLikeFix` = the training evaluation's `safe`: every Burmese syllable
     (`pieces`, same syllable split as the training data) and other word of the reply was heard, no more often, except English names whose Burmese
     spelling was heard, with or without spaces (`loanAllowance`, generated from the training data's `LOANWORDS` by
-    `Gemma/export_loanwords.py <path to GemmaText.swift>`: rerun it after every retrain); `.subtitle` may only gain punctuation. Rejects ~4% (repeated
+    `Gemma/export_loanwords.py <path to GemmaText.swift>`: rerun it after every retrain); English words may only go missing when the speaker took something back (`droppedWords`/`retracts`; the cue lists
+    come from Gemma/burmese.py, update them after a retrain); dropped Burmese isn't checked. `.subtitle` may only gain punctuation. Rejects ~4% (repeated
     list items, loops); then the raw transcript is pasted.
     Downloaded via `ASRModel.gemmaText` (`Kind.gemmaText`, not in `ASRModel.all`; `downloadable` = all + Gemma; `isSpeech`), shown in
     its own Models section; loaded on first use, freed by `unloadGemma()` on quit and on delete. ~0.1 s per dictation.

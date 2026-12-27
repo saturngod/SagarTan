@@ -508,7 +508,7 @@ struct FileTranscriptionView: View {
         }
     }
 
-    private static func isMedia(_ url: URL) -> Bool {
+    private nonisolated static func isMedia(_ url: URL) -> Bool {
         guard url.isFileURL, let type = UTType(filenameExtension: url.pathExtension) else { return false }
         return type.conforms(to: .audio) || type.conforms(to: .audiovisualContent)
     }

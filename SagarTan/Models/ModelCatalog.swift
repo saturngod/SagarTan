@@ -12,7 +12,7 @@ struct ASRModel: Identifiable, Hashable {
     let approxSize: String
     let kind: Kind
 
-    nonisolated enum Kind: Hashable, Sendable { case conformer, raj(RajEngine.Variant), nara, gemmaText }
+    nonisolated enum Kind: Hashable, Sendable { case conformer, tiny, raj(RajEngine.Variant), nara, gemmaText }
 
     /// Speech models, for the dictation and Transcribe File pickers.
 
@@ -26,6 +26,16 @@ struct ASRModel: Identifiable, Hashable {
             files: ConformerCTC.files,
             approxSize: "95 MB",
             kind: .conformer
+        ),
+        ASRModel(
+            id: "tinyasr-my",
+            name: "TinyASR Burmese",
+            summary: "The smallest download, and fast. Burmese with phrase spacing and punctuation; often mishears English words, so pick Raj if you mix languages. By Telegram.",
+            repo: "TelegramMessenger/TinyASR",
+            subfolder: "models",
+            files: TinyEngine.files,
+            approxSize: "36 MB",
+            kind: .tiny
         ),
         ASRModel(
             id: "raj-0.6b-gguf",
@@ -64,7 +74,7 @@ struct ASRModel: Identifiable, Hashable {
     static let gemmaText = ASRModel(
         id: "gemma-3-270m-burmese-fix",
         name: "Gemma 3 270M (SagarTan)",
-        summary: "Fixes dictated text on this Mac, without the internet: drops fillers, stutters and words you take back, writes lists and adds punctuation, in Burmese and English. Turn it on in Settings › Dictation Cleanup.",
+        summary: "Fixes dictated text on this Mac, without the internet: drops fillers, stutters and words you take back, writes lists and adds punctuation. For Burmese only: mixed Burmese and English can come out wrong. Turn it on in Settings › Dictation Cleanup.",
         repo: "saturngod/gemma-3-270m-burmese-fix-GGUF",
         subfolder: "",
         files: [GemmaText.modelFile],
@@ -94,6 +104,7 @@ struct ASRModel: Identifiable, Hashable {
     nonisolated static func makeEngine(_ kind: Kind, directory: URL) throws -> SpeechEngine {
         switch kind {
         case .conformer: try ConformerCTC(directory: directory)
+        case .tiny: try TinyEngine(directory: directory)
         case let .raj(variant): try RajEngine(directory: directory, variant: variant)
         case .nara: try NaraEngine(directory: directory)
         case .gemmaText: throw GemmaText.GemmaError.failed("it is not a speech model")

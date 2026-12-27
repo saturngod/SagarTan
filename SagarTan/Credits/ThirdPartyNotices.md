@@ -72,6 +72,15 @@ NOTICE (reproduced from the Nara SAR release):
 (https://huggingface.co/freococo/myanmar_asr), Apache License 2.0.
 Changes: ported from PyTorch to Swift on Accelerate; greedy CTC decoding as in the original.
 
+## TinyASR
+
+`ASR/TZFFile.swift`, `ASR/TinyEncoder.swift` and `ASR/TinyEngine.swift` are a Swift port of parts of
+tinyasr (https://github.com/dkaraush/tinyasr), GNU General Public License v3.0 or later.
+Changes (December 2026): ported from Rust to Swift on Accelerate; full-context recognition only, in one
+language, with Float32 weights; no voice activity detection, streaming pass or paragraph model.
+The Burmese model is downloaded from https://huggingface.co/TelegramMessenger/TinyASR, GPL-3.0.
+The full license text is in `GPL-3.0.txt`, next to this file.
+
 ## Raj 0.6B and Raj 1.7B
 
 Raj 0.6B (https://huggingface.co/aungzaythant/Raj-0.6B) is an Apache License 2.0

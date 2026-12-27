@@ -115,7 +115,7 @@ final class FileTranscription {
                     defer { speakerProgress = nil }
                     let embedder = try await loadEmbedder()
                     turns = try await Diarizer.diarize(samples, segments: ranges, embedder: embedder,
-                                                       speakers: speakers == 0 ? nil : speakers) { value in
+                                                       speakers: speakers == 0 ? nil : speakers) { [weak self] value in
                         Task { @MainActor [weak self] in
                             if self?.speakerProgress != nil { self?.speakerProgress = value }
                         }

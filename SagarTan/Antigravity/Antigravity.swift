@@ -43,7 +43,7 @@ final class Antigravity {
         case failed(String)
     }
 
-    /// Clean up dictation before inserting it.
+    /// Clean up dictation before inserting it. Off by default: results are poor when Burmese and English are mixed.
     var isEnabled: Bool {
         didSet {
             UserDefaults.standard.set(isEnabled, forKey: "agyEnabled")
@@ -149,7 +149,8 @@ final class Antigravity {
         if let gemma { return gemma }
         let model = ASRModel.gemmaText
         guard model.isReady else { throw GemmaText.GemmaError.notDownloaded }
-        let engine = try await Task.detached { try GemmaText(directory: model.localDirectory) }.value
+        let directory = model.localDirectory
+        let engine = try await Task.detached { try GemmaText(directory: directory) }.value
         gemma = engine
         return engine
     }

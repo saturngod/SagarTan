@@ -42,9 +42,11 @@ nonisolated final class AudioRecorder: @unchecked Sendable {
         guard let newQueue else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudio_ParamError)) }
         do {
             if let deviceUID {
-                var uid = deviceUID as CFString
-                try check(AudioQueueSetProperty(newQueue, kAudioQueueProperty_CurrentDevice,
-                                                &uid, UInt32(MemoryLayout<CFString>.size)))
+                // The property's value is the CFString reference itself.
+                try check(withUnsafePointer(to: deviceUID as CFString) { uid in
+                    AudioQueueSetProperty(newQueue, kAudioQueueProperty_CurrentDevice,
+                                          uid, UInt32(MemoryLayout<CFString>.size))
+                })
             }
             // Three 100 ms buffers.
             let bytes = UInt32(Self.sampleRate / 10) * 4

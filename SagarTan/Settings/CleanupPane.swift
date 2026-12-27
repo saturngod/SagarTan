@@ -23,6 +23,8 @@ struct CleanupPane: View {
                     Text("Online: \(agy.provider.title)").tag(Antigravity.Cleaner.online)
                 }
             } footer: {
+                Label("Works for Burmese only. If you mix Burmese and English, leave this off: cleanup can change or remove your words.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
                 switch agy.cleaner {
                 case .gemma:
                     if agy.isEnabled, !agy.isGemmaDownloaded {
@@ -70,7 +72,7 @@ struct CleanupPane: View {
         } header: {
             Text("Gemma 3 270M")
         } footer: {
-            Text("Google's smallest Gemma model, fine-tuned for SagarTan on Burmese and English dictation and run with llama.cpp. It handles corrections, fillers, stutters and lists, but it is far smaller than Gemini: it may miss a correction or leave an English name in Burmese. It only cleans up dictation; Transcribe File uses the online AI.")
+            Text("Google's smallest Gemma model, fine-tuned for SagarTan on dictation and run with llama.cpp. It handles corrections, fillers, stutters and lists, but it is far smaller than Gemini: it may miss a correction or leave an English name in Burmese. It only cleans up dictation; Transcribe File uses the online AI.")
         }
     }
 
