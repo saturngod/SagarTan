@@ -1,4 +1,4 @@
-// Derived from tinyasr src/model.rs, src/text.rs and src/session.rs (GPL-3.0-or-later,
+// Derived from tinyasr src/model.rs, src/text.rs and src/session.rs (Apache-2.0,
 // https://github.com/dkaraush/tinyasr).
 // Modified: ported to Swift on Accelerate, one language, no VAD, with per-piece caching for live dictation.
 // See Credits/ThirdPartyNotices.md.

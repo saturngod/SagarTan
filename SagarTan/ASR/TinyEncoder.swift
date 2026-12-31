@@ -1,4 +1,4 @@
-// Derived from tinyasr src/fbank.rs and src/zapformer.rs (GPL-3.0-or-later, https://github.com/dkaraush/tinyasr).
+// Derived from tinyasr src/fbank.rs and src/zapformer.rs (Apache-2.0, https://github.com/dkaraush/tinyasr).
 // Modified: ported to Swift on Accelerate, full-context pass only. See Credits/ThirdPartyNotices.md.
 import Accelerate
 import Foundation

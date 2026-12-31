@@ -22,7 +22,7 @@ of the screen; press again to paste the transcript at the cursor. Esc cancels.
   - `ConformerCTC` + `MelSpectrogram` + `SafeTensors`: freococo/myanmar_asr (24M Conformer, greedy CTC).
   - `TinyEngine` (+ `TinyFbank`/`TinyEncoder`, `TinyDecoder`, `TZFFile`): TelegramMessenger/TinyASR's Burmese pack (`my.tzf.gz`,
     int4/int8 weights expanded to Float32 at load): Zapformer encoder, TDT transducer (token + duration), beam 4. Pieces ≤20 s, cut
-    at quiet spots, finished ones cached. Token 12 is `<eou>` although the vocabulary shows `"`. **GPL-3.0** code and weights.
+    at quiet spots, finished ones cached. Token 12 is `<eou>` although the vocabulary shows `"`. Apache-2.0 code and weights.
     Parity: build dkaraush/tinyasr with cargo and compare with `TINYASR_KERNEL=f32` (and integer weights read as float); its
     default int8 kernels round activations, so a few tokens differ from the port.
   - `RajEngine`: aungzaythant/Raj-0.6B or Raj-1.7B GGUF + mmproj (`RajEngine.Variant` `.small`/`.large`,

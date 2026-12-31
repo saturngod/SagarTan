@@ -1,4 +1,4 @@
-// Derived from tinyasr src/model.rs (GPL-3.0-or-later, https://github.com/dkaraush/tinyasr).
+// Derived from tinyasr src/model.rs (Apache-2.0, https://github.com/dkaraush/tinyasr).
 // Modified: ported to Swift; weights are expanded to Float32. See Credits/ThirdPartyNotices.md.
 import Foundation
 

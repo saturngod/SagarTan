@@ -108,7 +108,7 @@ keeps its own license.
 
 - **[Myanmar ASR](https://huggingface.co/freococo/myanmar_asr)** by freococo — Apache-2.0.
   SagarTan's Conformer engine is a Swift port of its model and transcription code.
-- **[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)** by Telegram — GPL-3.0.
+- **[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)** by Telegram — Apache-2.0.
   SagarTan's TinyASR engine is a Swift port of [tinyasr](https://github.com/dkaraush/tinyasr).
 - **[Raj 0.6B](https://huggingface.co/aungzaythant/Raj-0.6B)** and
   **[Raj 1.7B](https://huggingface.co/aungzaythant/Raj-1.7B)** by Aung Zay Thant — Apache-2.0.

@@ -75,11 +75,11 @@ Changes: ported from PyTorch to Swift on Accelerate; greedy CTC decoding as in t
 ## TinyASR
 
 `ASR/TZFFile.swift`, `ASR/TinyEncoder.swift` and `ASR/TinyEngine.swift` are a Swift port of parts of
-tinyasr (https://github.com/dkaraush/tinyasr), GNU General Public License v3.0 or later.
+tinyasr (https://github.com/dkaraush/tinyasr), Apache License 2.0.
 Changes (December 2026): ported from Rust to Swift on Accelerate; full-context recognition only, in one
 language, with Float32 weights; no voice activity detection, streaming pass or paragraph model.
-The Burmese model is downloaded from https://huggingface.co/TelegramMessenger/TinyASR, GPL-3.0.
-The full license text is in `GPL-3.0.txt`, next to this file.
+The Burmese model is downloaded from https://huggingface.co/TelegramMessenger/TinyASR, Apache License 2.0.
+The full license text is in `Apache-2.0.txt`, next to this file.
 
 ## Raj 0.6B and Raj 1.7B
 
@@ -89,7 +89,7 @@ Apache License 2.0 fine-tune of Qwen3-ASR-1.7B. The original Qwen materials keep
 It runs on llama.cpp (https://github.com/ggml-org/llama.cpp), MIT License,
 Copyright (c) 2023-2026 The ggml authors.
 
-The full Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
+The full Apache License 2.0 text is in `Apache-2.0.txt`, next to this file.
 
 ## Gemma 3 270M (fixing text)
 
@@ -132,7 +132,7 @@ speakers and segment splitting are SagarTan's own.
 Reference: H. Wang et al., "CAM++: A Fast and Efficient Network for Speaker
 Verification Using Context-Aware Masking", Interspeech 2023.
 
-The full Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
+The full Apache License 2.0 text is in `Apache-2.0.txt`, next to this file.
 
 ## WeSpeaker ResNet34 (speaker detection)
 
